@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Shibuya_Skybox
+  m_Shader: {fileID: 4800000, guid: 4acec9529ae3aa940aa4c2c0aaed2657, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CloudTex:
+        m_Texture: {fileID: 2800000, guid: 37e79a5b543db384b968eab3fd679e05, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MoonTex:
+        m_Texture: {fileID: 2800000, guid: fc754a11d2a87ba4e8504e15f3fb1035, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CloudOpacity: 1
+    - _CloudSpeed01: 7
+    - _CloudSpeed02: 3
+    - _Exposure: 1.5
+    - _HorizonFalloff: 20
+    - _HorizonPower: 0.5
+    - _MiddleVolume: 0.4
+    - _MoonBrightness: 10
+    - _MoonCloudPower: 7.823904
+    - _MoonCloudScale: 16.529211
+    - _MoonLightPower: 0.032
+    - _MoonLightScale: 1.04
+    - _NoisePower01: 0.4
+    - _NoisePower02: 0.16
+    - _Rotation: 4
+    - _TopVolume: 0.3
+    m_Colors:
+    - _CloudColor01: {r: 0, g: 0, b: 0, a: 1}
+    - _CloudColor02: {r: 0.1839413, g: 0.19336167, b: 0.23976636, a: 1}
+    - _CloudColor03: {r: 0.1912241, g: 0.19394681, b: 0.17988917, a: 1}
+    - _CloudColor04: {r: 0.052191652, g: 0.03434136, b: 0.06299546, a: 1}
+    - _HorizonColor: {r: 0.22565052, g: 0.22412077, b: 0.21946529, a: 1}
+    - _MiddleColor: {r: 0.32540867, g: 0.34919015, b: 0.33556378, a: 1}
+    - _MoonCloudColor: {r: 0.12898406, g: 0.13423637, b: 0.15524822, a: 1}
+    - _MoonColor: {r: 0.12951013, g: 0.15069255, b: 0.21046022, a: 1}
+    - _MoonDirection: {r: -0.03246816, g: 0.49587736, b: 0.8677854, a: 0}
+    - _OverallColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SkyColor: {r: 0.047903955, g: 0.05085171, b: 0.06100852, a: 1}
+    - _TopColor: {r: 0.00918612, g: 0.0215118, b: 0.03876, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
