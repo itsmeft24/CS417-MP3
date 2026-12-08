@@ -85,9 +85,14 @@ public class KoGuyController : MonoBehaviour
         _groundY = transform.position.y;
         DetectWorldScale();
 
-        GameObject sukuna = GameObject.Find("Sukuna");
-        if (sukuna != null)
-            _sukunaTransform = sukuna.transform;
+        if (PlayerStats.Active != null)
+            _sukunaTransform = PlayerStats.Active.transform;
+        else
+        {
+            var playerDriver = FindAnyObjectByType<PlayerBodyTrackingDriver>();
+            if (playerDriver != null)
+                _sukunaTransform = playerDriver.transform;
+        }
 
         _fireTimer = UnityEngine.Random.Range(0.8f, fireIntervalSeconds);
         PickNewGrazeTarget();

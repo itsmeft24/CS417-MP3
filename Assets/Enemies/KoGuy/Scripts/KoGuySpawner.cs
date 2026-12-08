@@ -22,9 +22,14 @@ public class KoGuySpawner : MonoBehaviour
 
     private void Start()
     {
-        GameObject sukuna = GameObject.Find("Sukuna");
-        if (sukuna != null)
-            _sukunaTransform = sukuna.transform;
+        if (PlayerStats.Active != null)
+            _sukunaTransform = PlayerStats.Active.transform;
+        else
+        {
+            var playerDriver = FindAnyObjectByType<PlayerBodyTrackingDriver>();
+            if (playerDriver != null)
+                _sukunaTransform = playerDriver.transform;
+        }
 
         // Spawn initial wave up to maxAlive
         for (int i = 0; i < maxAlive; i++)

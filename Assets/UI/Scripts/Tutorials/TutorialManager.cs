@@ -31,7 +31,7 @@ public class TutorialManager : MonoBehaviour
     private const string SeenPrefix = "CS417.Tutorial.Seen.";
 
     private TutorialPopup _popup;
-    private SukunaStats _stats;
+    private PlayerStats _stats;
     private SukunaGestureRecognizer _gestures;
     private Transform _camera;
     private float _worldScale = 1f;
@@ -58,7 +58,7 @@ public class TutorialManager : MonoBehaviour
 
     private void Start()
     {
-        _stats = SukunaStats.Instance != null ? SukunaStats.Instance : FindAnyObjectByType<SukunaStats>();
+        _stats = PlayerStats.Active != null ? PlayerStats.Active : FindAnyObjectByType<PlayerStats>();
         _gestures = FindAnyObjectByType<SukunaGestureRecognizer>();
 
         var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();

@@ -106,13 +106,13 @@ public class CharacterHeightAdjuster : MonoBehaviour
     }
 
     /// <summary>
-    /// The character's eye height in meters, read from Sukuna's body driver (falls back to 1.66 m).
+    /// The active character's eye height in meters, read from the player's body driver (falls back to 1.66 m).
     /// </summary>
     public float CharacterEyeHeightMeters
     {
         get
         {
-            var driver = FindAnyObjectByType<SukunaBodyTrackingDriver>();
+            var driver = FindAnyObjectByType<PlayerBodyTrackingDriver>();
             if (driver != null)
             {
                 float eye = -driver.headToRootOffset.y / WorldScale;

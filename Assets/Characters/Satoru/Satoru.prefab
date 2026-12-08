@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &500100001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      propertyPath: m_Name
+      value: Satoru
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200001}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200002}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200003}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200004}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200005}
+  m_SourcePrefab: {fileID: 100100000, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+--- !u!1 &500100002 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+  m_PrefabInstance: {fileID: 500100001}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &500200001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 500100002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b2c3d4e5f64789901234567890ac04, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBodyTrackingDriver
+  ovrBody: {fileID: 0}
+  trackingSpace: {fileID: 0}
+  xrCamera: {fileID: 0}
+  rigController: {fileID: 0}
+  enableControllerIkFallback: 1
+  activeTrackingSource: Initializing
+  hideNonArmMeshes: 1
+  visibleMeshKeywords:
+  - _Arms
+  - _Hands
+  - _Skin
+  followCameraXZAndYaw: 1
+  autoDetectHeadHeight: 1
+  eyePositionFineTuneMeters: {x: 0, y: 0.04, z: -0.06}
+  headToRootOffset: {x: 0, y: -1.66, z: -0.14}
+  collarWeight: 0.45
+  armRotationSmoothing: 0
+  wristPitchAwayFromThumb: 25
+  leftWristEulerOffset: {x: 0, y: 0, z: 0}
+  rightWristEulerOffset: {x: 0, y: 0, z: 0}
+  enableFingerCurling: 1
+  touchedCurlAmount: 0.25
+  fingerCurlSpeed: 14
+  fingerCurlAnglesDeg: {x: 65, y: 85, z: 65}
+  thumbCurlAnglesDeg: {x: 30, y: 40, z: 45}
+  invertFingerCurl: 0
+  drawTrackedJointGizmos: 1
+--- !u!114 &500200002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 500100002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b2c3d4e5f64789901234567890ac05, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerGestureRecognizer
+  bodyDriver: {fileID: 500200001}
+  xrCamera: {fileID: 0}
+  gestureCanvas: {fileID: 0}
+  gestureText: {fileID: 0}
+  showElbowHud: 0
+  anchorToLeftElbow: 1
+  elbowOffsetMeters: {x: -0.18, y: 0.14, z: 0.08}
+  canvasScaleMeters: 0.0007
+  isLeftFist: 0
+  isRightFist: 0
+--- !u!114 &500200003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 500100002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b2c3d4e5f64789901234567890ac01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
+  maxHealth: 100
+  health: 100
+  maxCursedEnergy: 100
+  cursedEnergy: 100
+  ceFullRegenSeconds: 5
+--- !u!114 &500200004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 500100002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b2c3d4e5f64789901234567890ac02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHudController
+  stats: {fileID: 500200003}
+  xrCamera: {fileID: 0}
+  cameraLocalOffsetMeters: {x: -0.43, y: -0.3, z: 0.85}
+  hudLocalEulerAngles: {x: 14, y: 24, z: 5}
+  hudScaleMetersPerPixel: 0.00058
+  ceSmoothSpeed: 12
+  damageSliverDuration: 0.32
+  healthShakeDuration: 0.24
+  healthShakeAmplitudePx: 7
+--- !u!114 &500200005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 500100002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b2c3d4e5f64789901234567890ac03, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerLocomotion
+  xrOriginTransform: {fileID: 0}
+  xrCamera: {fileID: 0}
+  moveSpeedMetersPerSec: 6.5
+  stickDeadzone: 0.15
+  playerCollisionRadiusMeters: 0.42
+  collisionCheckHeightMeters: 1
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295

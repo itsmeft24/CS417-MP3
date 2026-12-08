@@ -59,14 +59,18 @@ public class KoGuyProjectile : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         if (other == null) return;
-        if (other.transform.root.name.IndexOf("Sukuna", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        if (other.GetComponentInParent<PlayerStats>() != null ||
+            other.transform.root.name.IndexOf("Sukuna", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+            other.transform.root.name.IndexOf("Satoru", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        {
             ApplyDamageAndDespawn();
+        }
     }
 
     private void ApplyDamageAndDespawn()
     {
-        if (SukunaStats.Instance != null)
-            SukunaStats.Instance.TakeDamage(_damage);
+        if (PlayerStats.Active != null)
+            PlayerStats.Active.TakeDamage(_damage);
         Destroy(gameObject);
     }
 }

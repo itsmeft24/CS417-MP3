@@ -46,7 +46,7 @@ public class AchievementManager : MonoBehaviour
     private int[] _progress;
     private bool[] _unlocked;
     private AchievementPopup _popup;
-    private SukunaStats _stats;
+    private PlayerStats _stats;
     private float _lastCe = -1f;
 
     private void Awake()
@@ -89,7 +89,7 @@ public class AchievementManager : MonoBehaviour
 
     private void Start()
     {
-        _stats = SukunaStats.Instance != null ? SukunaStats.Instance : FindAnyObjectByType<SukunaStats>();
+        _stats = PlayerStats.Active != null ? PlayerStats.Active : FindAnyObjectByType<PlayerStats>();
         if (_stats != null)
         {
             _lastCe = _stats.cursedEnergy;
