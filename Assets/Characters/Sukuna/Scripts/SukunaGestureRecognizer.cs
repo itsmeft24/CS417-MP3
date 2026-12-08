@@ -72,6 +72,12 @@ public class SukunaGestureRecognizer : MonoBehaviour
     public HandGestureState rightHandState = HandGestureState.None;
     public FlickDirection rightFlickState = FlickDirection.None;
 
+    /// <summary>
+    /// Fired on the exact frame a wrist flick is detected while a hand is in the Dismantle state.
+    /// Parameters: (bool isLeftHand, FlickDirection direction).
+    /// </summary>
+    public event Action<bool, FlickDirection> OnDismantleFlick;
+
     // Cached Sukuna skeleton transforms
     private Transform _lElbow, _rElbow;
     private Transform _lHand, _rHand;
@@ -343,8 +349,8 @@ public class SukunaGestureRecognizer : MonoBehaviour
         rightHandState = EvaluateSingleHandState(rGrip, rTrigPressed, rFacePressed);
 
         // 3. Update wrist flick detection only when a hand is in Dismantle
-        leftFlickState = UpdateHandFlick(leftHandState, _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick);
-        rightFlickState = UpdateHandFlick(rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
+        leftFlickState = UpdateHandFlick(true, leftHandState, _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick);
+        rightFlickState = UpdateHandFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
     }
 
     private static HandGestureState EvaluateSingleHandState(bool gripPressed, bool triggerPressed, bool facePressed)
@@ -396,6 +402,7 @@ public class SukunaGestureRecognizer : MonoBehaviour
     }
 
     private FlickDirection UpdateHandFlick(
+        bool isLeftHand,
         HandGestureState state,
         Transform handBone,
         Vector3 localFingerForwardAxis,
@@ -444,6 +451,7 @@ public class SukunaGestureRecognizer : MonoBehaviour
 
                 tracker.CooldownTimer = flickCooldown;
                 tracker.DisplayTimer = flickDisplayDuration;
+                OnDismantleFlick?.Invoke(isLeftHand, tracker.CurrentFlick);
             }
         }
 

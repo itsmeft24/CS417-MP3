@@ -124,6 +124,14 @@ public static class SukunaXRSetup
         gesture.xrCamera = camGo.transform;
         EditorUtility.SetDirty(gesture);
 
+        // 7. Wire SukunaDismantleLauncher (single-slash Dismantle projectile)
+        var dismantle = sceneSukuna.GetComponent<SukunaDismantleLauncher>();
+        if (dismantle == null)
+            dismantle = sceneSukuna.AddComponent<SukunaDismantleLauncher>();
+        dismantle.gestureRecognizer = gesture;
+        dismantle.xrCamera = camGo.transform;
+        EditorUtility.SetDirty(dismantle);
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         AssetDatabase.SaveAssets();
 
@@ -211,6 +219,11 @@ public static class SukunaXRSetup
             if (gesture == null)
                 gesture = root.AddComponent<SukunaGestureRecognizer>();
             gesture.bodyDriver = driver;
+
+            var dismantle = root.GetComponent<SukunaDismantleLauncher>();
+            if (dismantle == null)
+                dismantle = root.AddComponent<SukunaDismantleLauncher>();
+            dismantle.gestureRecognizer = gesture;
 
             foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
