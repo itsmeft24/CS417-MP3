@@ -133,6 +133,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5152153979322161600}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3652580475832936351}
   m_SourcePrefab: {fileID: 100100000, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
 --- !u!1 &2822918444414874036 stripped
 GameObject:
@@ -219,13 +222,36 @@ MonoBehaviour:
   indexTipTouchDistanceMeters: 0.13
   thumbTouchDistanceMeters: 0.13
   minInwardAlignment: -0.1
-  flickSpeedThreshold: 3.2
+  flickSpeedThreshold: 10
   flickCooldown: 0.25
   flickDisplayDuration: 0.75
   leftHandState: 0
   leftFlickState: 0
   rightHandState: 0
   rightFlickState: 0
+--- !u!114 &3652580475832936351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2822918444414874036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3563b88d1cb8e634282c4d78379c5330, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SukunaDismantleLauncher
+  gestureRecognizer: {fileID: 5152153979322161600}
+  xrCamera: {fileID: 0}
+  projectilePrefab: {fileID: 0}
+  slashRecordDuration: 0.08
+  spawnForwardOffsetMeters: 0.85
+  projectileSpeedMetersPerSec: 55
+  initialLengthMeters: 1.4
+  lengthGrowthMetersPerSec: 40
+  lineWidthMeters: 0.045
+  maxDistanceMeters: 400
+  slashColor: {r: 4.5, g: 0.12, b: 0.12, a: 1}
 --- !u!95 &8829018063173235060 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
