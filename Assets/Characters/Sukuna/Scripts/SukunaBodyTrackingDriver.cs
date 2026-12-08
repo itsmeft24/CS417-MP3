@@ -255,20 +255,21 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
 
         bool isFullBody = ovrBody.ProvidedSkeletonType == OVRPlugin.BodyJointSet.FullBody;
 
-        OVRPlugin.BodyJointId idLShoulder = isFullBody ? OVRPlugin.BodyJointId.FullBody_LeftShoulder : OVRPlugin.BodyJointId.Body_LeftShoulder;
-        OVRPlugin.BodyJointId idLUpper    = isFullBody ? OVRPlugin.BodyJointId.FullBody_LeftArmUpper : OVRPlugin.BodyJointId.Body_LeftArmUpper;
-        OVRPlugin.BodyJointId idLLower    = isFullBody ? OVRPlugin.BodyJointId.FullBody_LeftArmLower : OVRPlugin.BodyJointId.Body_LeftArmLower;
-        OVRPlugin.BodyJointId idLWrist    = isFullBody ? OVRPlugin.BodyJointId.FullBody_LeftHandWrist : OVRPlugin.BodyJointId.Body_LeftHandWrist;
+        OVRPlugin.BoneId idLShoulder = isFullBody ? OVRPlugin.BoneId.FullBody_LeftShoulder : OVRPlugin.BoneId.Body_LeftShoulder;
+        OVRPlugin.BoneId idLUpper    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftArmUpper : OVRPlugin.BoneId.Body_LeftArmUpper;
+        OVRPlugin.BoneId idLLower    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftArmLower : OVRPlugin.BoneId.Body_LeftArmLower;
+        OVRPlugin.BoneId idLWrist    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftHandWrist : OVRPlugin.BoneId.Body_LeftHandWrist;
 
-        OVRPlugin.BodyJointId idRShoulder = isFullBody ? OVRPlugin.BodyJointId.FullBody_RightShoulder : OVRPlugin.BodyJointId.Body_RightShoulder;
-        OVRPlugin.BodyJointId idRUpper    = isFullBody ? OVRPlugin.BodyJointId.FullBody_RightArmUpper : OVRPlugin.BodyJointId.Body_RightArmUpper;
-        OVRPlugin.BodyJointId idRLower    = isFullBody ? OVRPlugin.BodyJointId.FullBody_RightArmLower : OVRPlugin.BodyJointId.Body_RightArmLower;
-        OVRPlugin.BodyJointId idRWrist    = isFullBody ? OVRPlugin.BodyJointId.FullBody_RightHandWrist : OVRPlugin.BodyJointId.Body_RightHandWrist;
+        OVRPlugin.BoneId idRShoulder = isFullBody ? OVRPlugin.BoneId.FullBody_RightShoulder : OVRPlugin.BoneId.Body_RightShoulder;
+        OVRPlugin.BoneId idRUpper    = isFullBody ? OVRPlugin.BoneId.FullBody_RightArmUpper : OVRPlugin.BoneId.Body_RightArmUpper;
+        OVRPlugin.BoneId idRLower    = isFullBody ? OVRPlugin.BoneId.FullBody_RightArmLower : OVRPlugin.BoneId.Body_RightArmLower;
+        OVRPlugin.BoneId idRWrist    = isFullBody ? OVRPlugin.BoneId.FullBody_RightHandWrist : OVRPlugin.BoneId.Body_RightHandWrist;
 
         // Left Arm (Shoulder -> UpperArm -> Elbow -> Wrist)
-        bool hasL = TryGetJointWorld(state, idLUpper, out _dbgLUpper, out Quaternion lUpperRot)
-                 && TryGetJointWorld(state, idLLower, out _dbgLElbow, out Quaternion lLowerRot)
-                 && TryGetJointWorld(state, idLWrist, out _dbgLWrist, out Quaternion lWristRot);
+        Quaternion lWristRot = Quaternion.identity;
+        bool hasL = TryGetJointWorld(state, idLUpper, out _dbgLUpper, out _)
+                 && TryGetJointWorld(state, idLLower, out _dbgLElbow, out _)
+                 && TryGetJointWorld(state, idLWrist, out _dbgLWrist, out lWristRot);
 
         if (hasL)
         {
@@ -283,9 +284,10 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         }
 
         // Right Arm (Shoulder -> UpperArm -> Elbow -> Wrist)
-        bool hasR = TryGetJointWorld(state, idRUpper, out _dbgRUpper, out Quaternion rUpperRot)
-                 && TryGetJointWorld(state, idRLower, out _dbgRElbow, out Quaternion rLowerRot)
-                 && TryGetJointWorld(state, idRWrist, out _dbgRWrist, out Quaternion rWristRot);
+        Quaternion rWristRot = Quaternion.identity;
+        bool hasR = TryGetJointWorld(state, idRUpper, out _dbgRUpper, out _)
+                 && TryGetJointWorld(state, idRLower, out _dbgRElbow, out _)
+                 && TryGetJointWorld(state, idRWrist, out _dbgRWrist, out rWristRot);
 
         if (hasR)
         {
@@ -359,7 +361,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
 
     private bool TryGetJointWorld(
         OVRPlugin.BodyState state,
-        OVRPlugin.BodyJointId jointId,
+        OVRPlugin.BoneId jointId,
         out Vector3 worldPos,
         out Quaternion worldRot)
     {
