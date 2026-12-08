@@ -74,10 +74,10 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     public Vector3 fingerCurlAnglesDeg = new Vector3(65f, 85f, 65f);
     [Tooltip("Max curl angles (degrees) for Thumb A, B, C joints.")]
     public Vector3 thumbCurlAnglesDeg = new Vector3(30f, 40f, 45f);
-    [Tooltip("Local curl rotation axis for Left hand fingers (default -Z curls -X fingers toward -Y palm).")]
-    public Vector3 leftFingerCurlAxis = new Vector3(0f, 0f, -1f);
-    [Tooltip("Local curl rotation axis for Right hand fingers (default +Z curls +X fingers toward -Y palm).")]
-    public Vector3 rightFingerCurlAxis = new Vector3(0f, 0f, 1f);
+    [Tooltip("Local curl rotation axis for Left hand fingers (default +Z curls fingers inward toward palm).")]
+    public Vector3 leftFingerCurlAxis = new Vector3(0f, 0f, 1f);
+    [Tooltip("Local curl rotation axis for Right hand fingers (default -Z curls fingers inward toward palm).")]
+    public Vector3 rightFingerCurlAxis = new Vector3(0f, 0f, -1f);
 
     [Header("Debug")]
     public bool drawTrackedJointGizmos = true;
@@ -497,7 +497,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         ApplyFingerChainCurl(_lMiddleChain, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_lRing, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_lLittle, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_lThumbChain, _lThumbCurl, new Vector3(0f, 1f, 0f), thumbCurlAnglesDeg);
+        ApplyFingerChainCurl(_lThumbChain, _lThumbCurl, new Vector3(0f, -1f, 0f), thumbCurlAnglesDeg);
 
         // Right Hand
         float rTrig = _rTriggerAction != null ? _rTriggerAction.ReadValue<float>() : 0f;
@@ -518,7 +518,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         ApplyFingerChainCurl(_rMiddleChain, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_rRing, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_rLittle, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_rThumbChain, _rThumbCurl, new Vector3(0f, -1f, 0f), thumbCurlAnglesDeg);
+        ApplyFingerChainCurl(_rThumbChain, _rThumbCurl, new Vector3(0f, 1f, 0f), thumbCurlAnglesDeg);
     }
 
     private float ComputeButtonCurl(float analogValue, bool isTouched, bool isPressed)
