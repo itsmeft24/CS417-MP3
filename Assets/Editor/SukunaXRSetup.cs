@@ -196,13 +196,14 @@ public static class SukunaXRSetup
 
             driver.rigController = root.GetComponent<SukunaRigController>();
             driver.hideNonArmMeshes = true;
-            driver.visibleMeshKeywords = new[] { "_Arms", "_Hands" };
+            driver.visibleMeshKeywords = new[] { "_Arms", "_Hands", "_Skin" };
             driver.ApplyMeshVisibility();
 
             foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (smr.enabled)
                 {
+                    smr.updateWhenOffscreen = true;
                     visibleCount++;
                     visibleNames.Add(smr.gameObject.name);
                 }

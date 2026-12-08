@@ -6,8 +6,8 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Maps Meta Quest 3 Native Inside-Out Body Tracking (OVRBody / XR_FB_body_tracking)
 /// shoulders, elbows, and wrists directly onto Sukuna's original skeleton in LateUpdate,
-/// with an automatic OpenXR Controller Two-Bone IK fallback when OVRBody is unavailable
-/// (e.g. over Quest Link without IOBT enabled), and hides non-arm/hand meshes by default.
+/// with an automatic OpenXR Controller Two-Bone IK fallback, controller-driven finger curling
+/// (Trigger / Grip / Thumb touch & press), and first-person mesh isolation.
 /// </summary>
 [DisallowMultipleComponent]
 public class SukunaBodyTrackingDriver : MonoBehaviour
@@ -35,11 +35,11 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     public string activeTrackingSource = "Initializing";
 
     [Header("First-Person Mesh Isolation")]
-    [Tooltip("Hide all SkinnedMeshRenderers except Sukuna's isolated arms and hands so the XR camera never clips into his head/torso.")]
+    [Tooltip("Hide all SkinnedMeshRenderers except Sukuna's isolated arms, hands, and skin so the XR camera never clips into his head/torso.")]
     public bool hideNonArmMeshes = true;
 
     [Tooltip("Substrings identifying meshes to KEEP visible when hideNonArmMeshes is enabled.")]
-    public string[] visibleMeshKeywords = { "_Arms", "_Hands" };
+    public string[] visibleMeshKeywords = { "_Arms", "_Hands", "_Skin" };
 
     [Header("Body Alignment to XR Camera")]
     [Tooltip("Move and rotate Sukuna's root horizontally to stay anchored beneath the XR Camera.")]
@@ -54,16 +54,40 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     [Tooltip("Offset from XR Camera to Sukuna's root (in world units). Auto-filled from Sukuna's eye height if autoDetectHeadHeight is enabled.")]
     public Vector3 headToRootOffset = new Vector3(0f, -1.66f, -0.14f);
 
-    [Header("Arm Tracking Tuning")]
+    [Header("Arm & Wrist Tracking Tuning")]
     [Range(0f, 1f)] public float collarWeight = 0.45f;
     [Range(0f, 1f)] public float armRotationSmoothing = 0.0f;
+
+    [Tooltip("Pitches both wrists away from the thumb-side (degrees) to compensate for Quest Touch controller ergonomic grip angle.")]
+    [Range(-60f, 60f)] public float wristPitchAwayFromThumb = 25f;
+
     [Tooltip("Extra Euler tweak applied to Left Hand wrist orientation after automatic bind-pose alignment (degrees).")]
     public Vector3 leftWristEulerOffset = Vector3.zero;
     [Tooltip("Extra Euler tweak applied to Right Hand wrist orientation after automatic bind-pose alignment (degrees).")]
     public Vector3 rightWristEulerOffset = Vector3.zero;
 
+    [Header("Finger Curling (Trigger / Grip / Thumb)")]
+    public bool enableFingerCurling = true;
+    [Range(0f, 1f)] public float touchedCurlAmount = 0.25f;
+    [Range(1f, 30f)] public float fingerCurlSpeed = 14f;
+    [Tooltip("Max curl angles (degrees) for Proximal (A), Intermediate (B), Distal (C) finger joints.")]
+    public Vector3 fingerCurlAnglesDeg = new Vector3(65f, 85f, 65f);
+    [Tooltip("Max curl angles (degrees) for Thumb A, B, C joints.")]
+    public Vector3 thumbCurlAnglesDeg = new Vector3(30f, 40f, 45f);
+    [Tooltip("Local curl rotation axis for Left hand fingers (default -Z curls -X fingers toward -Y palm).")]
+    public Vector3 leftFingerCurlAxis = new Vector3(0f, 0f, -1f);
+    [Tooltip("Local curl rotation axis for Right hand fingers (default +Z curls +X fingers toward -Y palm).")]
+    public Vector3 rightFingerCurlAxis = new Vector3(0f, 0f, 1f);
+
     [Header("Debug")]
     public bool drawTrackedJointGizmos = true;
+
+    private struct FingerChain
+    {
+        public Transform A, B, C;
+        public Quaternion BindA, BindB, BindC;
+        public bool Valid => A != null;
+    }
 
     // Cached Sukuna skeleton bones
     private Transform _chest;
@@ -71,6 +95,14 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     private Transform _lEye, _rEye;
     private Transform _lCollar, _lArm, _lElbow, _lHand, _lMiddle, _lThumb;
     private Transform _rCollar, _rArm, _rElbow, _rHand, _rMiddle, _rThumb;
+
+    // Finger chains (Index, Middle, Ring, Little, Thumb)
+    private FingerChain _lIndex, _lMiddleChain, _lRing, _lLittle, _lThumbChain;
+    private FingerChain _rIndex, _rMiddleChain, _rRing, _rLittle, _rThumbChain;
+
+    // Smoothed curl state (0..1)
+    private float _lIndexCurl, _lGripCurl, _lThumbCurl;
+    private float _rIndexCurl, _rGripCurl, _rThumbCurl;
 
     // Bind-pose cached data
     private Quaternion _lCollarBindLocal, _lArmBindLocal, _lElbowBindLocal, _lHandBindLocal;
@@ -85,11 +117,12 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     private bool _bindPoseCaptured;
     private string _lastLoggedSource = "";
 
-    // OpenXR Controller fallback InputActions
-    private InputAction _leftPosAction;
-    private InputAction _leftRotAction;
-    private InputAction _rightPosAction;
-    private InputAction _rightRotAction;
+    // OpenXR Controller pose & finger input actions
+    private InputAction _leftPosAction, _leftRotAction;
+    private InputAction _rightPosAction, _rightRotAction;
+
+    private InputAction _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction;
+    private InputAction _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction;
 
     // Last tracked joint positions for Gizmo visualization
     private Vector3 _dbgLShoulder, _dbgLUpper, _dbgLElbow, _dbgLWrist;
@@ -120,25 +153,19 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
             Debug.LogWarning($"[SukunaBodyTrackingDriver] Could not configure OVRBody joint set/fidelity: {ex.Message}");
         }
 
-        SetupControllerFallbackActions();
+        SetupControllerInputActions();
         ResolveBonesAndCaptureBindPose();
         ApplyMeshVisibility();
     }
 
     private void OnEnable()
     {
-        _leftPosAction?.Enable();
-        _leftRotAction?.Enable();
-        _rightPosAction?.Enable();
-        _rightRotAction?.Enable();
+        SetActionsEnabled(true);
     }
 
     private void OnDisable()
     {
-        _leftPosAction?.Disable();
-        _leftRotAction?.Disable();
-        _rightPosAction?.Disable();
-        _rightRotAction?.Disable();
+        SetActionsEnabled(false);
     }
 
     private void OnDestroy()
@@ -147,6 +174,18 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _leftRotAction?.Dispose();
         _rightPosAction?.Dispose();
         _rightRotAction?.Dispose();
+
+        _lTriggerAction?.Dispose();
+        _lTriggerTouchAction?.Dispose();
+        _lGripAction?.Dispose();
+        _lGripPressAction?.Dispose();
+        _lThumbTouchAction?.Dispose();
+
+        _rTriggerAction?.Dispose();
+        _rTriggerTouchAction?.Dispose();
+        _rGripAction?.Dispose();
+        _rGripPressAction?.Dispose();
+        _rThumbTouchAction?.Dispose();
     }
 
     private void Start()
@@ -157,42 +196,6 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
             Permission.RequestUserPermission(BodyTrackingPermission);
         }
 #endif
-        StartCoroutine(DiagnoseAndRetryOvrBody());
-    }
-
-    private System.Collections.IEnumerator DiagnoseAndRetryOvrBody()
-    {
-        // Wait 1 second for OpenXR + OVRPlugin session to finish initializing (especially over Quest Link)
-        yield return new WaitForSeconds(1.0f);
-
-        if (ovrBody != null && !ovrBody.enabled)
-        {
-            Debug.Log("[SukunaBodyTrackingDriver] OVRBody disabled itself on startup; retrying enable after OpenXR session init...");
-            ovrBody.enabled = true;
-            yield return null;
-        }
-
-        string rtJointSet = "N/A";
-        string rtFidelity = "N/A";
-        try
-        {
-            var rt = OVRRuntimeSettings.GetRuntimeSettings();
-            rtJointSet = rt.BodyTrackingJointSet.ToString();
-            rtFidelity = rt.BodyTrackingFidelity.ToString();
-        }
-        catch { }
-
-        Debug.Log(
-            $"[SukunaBodyTrackingDriver] Quest Link / OpenXR Body Tracking Diagnostics:\n" +
-            $"  OVRPlugin.initialized = {OVRPlugin.initialized}\n" +
-            $"  OVRPlugin.nativeXrApi = {OVRPlugin.nativeXrApi}\n" +
-            $"  OVRPlugin.headset = {OVRPlugin.GetSystemHeadsetType()}\n" +
-            $"  OVRPlugin.bodyTrackingSupported = {OVRPlugin.bodyTrackingSupported}\n" +
-            $"  OVRPlugin.bodyTrackingEnabled = {OVRPlugin.bodyTrackingEnabled}\n" +
-            $"  OVRRuntimeSettings: JointSet={rtJointSet}, Fidelity={rtFidelity}\n" +
-            $"  OVRBody: found={ovrBody != null}, enabled={(ovrBody != null && ovrBody.enabled)}, hasBodyState={(ovrBody != null && ovrBody.BodyState.HasValue)}\n" +
-            $"  ActiveTrackingSource = {activeTrackingSource}"
-        );
     }
 
     private void OnValidate()
@@ -200,12 +203,48 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         ApplyMeshVisibility();
     }
 
-    private void SetupControllerFallbackActions()
+    private void SetupControllerInputActions()
     {
         _leftPosAction = new InputAction("LeftHandPos", InputActionType.Value, "<XRController>{LeftHand}/devicePosition");
         _leftRotAction = new InputAction("LeftHandRot", InputActionType.Value, "<XRController>{LeftHand}/deviceRotation");
         _rightPosAction = new InputAction("RightHandPos", InputActionType.Value, "<XRController>{RightHand}/devicePosition");
         _rightRotAction = new InputAction("RightHandRot", InputActionType.Value, "<XRController>{RightHand}/deviceRotation");
+
+        // Left finger inputs (Trigger / Grip / Thumb capacitive touch)
+        _lTriggerAction = new InputAction("LTrigger", InputActionType.Value, "<XRController>{LeftHand}/trigger");
+        _lTriggerTouchAction = new InputAction("LTriggerTouch", InputActionType.Value, "<XRController>{LeftHand}/triggerTouched");
+        _lGripAction = new InputAction("LGrip", InputActionType.Value, "<XRController>{LeftHand}/grip");
+        _lGripPressAction = new InputAction("LGripPress", InputActionType.Value, "<XRController>{LeftHand}/gripPressed");
+        _lThumbTouchAction = new InputAction("LThumbTouch", InputActionType.Value);
+        _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/thumbstickTouched");
+        _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/primaryTouched");
+        _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/secondaryTouched");
+
+        // Right finger inputs (Trigger / Grip / Thumb capacitive touch)
+        _rTriggerAction = new InputAction("RTrigger", InputActionType.Value, "<XRController>{RightHand}/trigger");
+        _rTriggerTouchAction = new InputAction("RTriggerTouch", InputActionType.Value, "<XRController>{RightHand}/triggerTouched");
+        _rGripAction = new InputAction("RGrip", InputActionType.Value, "<XRController>{RightHand}/grip");
+        _rGripPressAction = new InputAction("RGripPress", InputActionType.Value, "<XRController>{RightHand}/gripPressed");
+        _rThumbTouchAction = new InputAction("RThumbTouch", InputActionType.Value);
+        _rThumbTouchAction.AddBinding("<XRController>{RightHand}/thumbstickTouched");
+        _rThumbTouchAction.AddBinding("<XRController>{RightHand}/primaryTouched");
+        _rThumbTouchAction.AddBinding("<XRController>{RightHand}/secondaryTouched");
+    }
+
+    private void SetActionsEnabled(bool enable)
+    {
+        InputAction[] all =
+        {
+            _leftPosAction, _leftRotAction, _rightPosAction, _rightRotAction,
+            _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction,
+            _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction
+        };
+        foreach (InputAction a in all)
+        {
+            if (a == null) continue;
+            if (enable) a.Enable();
+            else a.Disable();
+        }
     }
 
     public void ApplyMeshVisibility()
@@ -215,14 +254,8 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         {
             if (smr == null) continue;
 
-            if (!hideNonArmMeshes)
-            {
-                smr.enabled = true;
-                continue;
-            }
-
-            bool keepVisible = false;
-            if (visibleMeshKeywords != null)
+            bool keepVisible = !hideNonArmMeshes;
+            if (hideNonArmMeshes && visibleMeshKeywords != null)
             {
                 foreach (string kw in visibleMeshKeywords)
                 {
@@ -234,7 +267,11 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                     }
                 }
             }
+
             smr.enabled = keepVisible;
+            // Prevent frustum-culling flicker when arms are driven procedurally outside bind-pose AABB
+            if (keepVisible)
+                smr.updateWhenOffscreen = true;
         }
     }
 
@@ -254,6 +291,20 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                 return t;
         }
         return null;
+    }
+
+    private FingerChain BuildFingerChain(string prefix, HumanBodyBones hbA, HumanBodyBones hbB, HumanBodyBones hbC)
+    {
+        var chain = new FingerChain
+        {
+            A = FindBone(prefix + "_A", hbA),
+            B = FindBone(prefix + "_B", hbB),
+            C = FindBone(prefix + "_C", hbC)
+        };
+        if (chain.A != null) chain.BindA = chain.A.localRotation;
+        if (chain.B != null) chain.BindB = chain.B.localRotation;
+        if (chain.C != null) chain.BindC = chain.C.localRotation;
+        return chain;
     }
 
     private void ResolveBonesAndCaptureBindPose()
@@ -276,6 +327,19 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _rHand = FindBone("R_hand", HumanBodyBones.RightHand);
         _rMiddle = FindBone("R_middlefinger_A", HumanBodyBones.RightMiddleProximal);
         _rThumb = FindBone("R_thumbfinger_A", HumanBodyBones.RightThumbProximal);
+
+        // Build all 10 finger chains (30 finger bones total)
+        _lIndex = BuildFingerChain("L_indexfinger", HumanBodyBones.LeftIndexProximal, HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.LeftIndexDistal);
+        _lMiddleChain = BuildFingerChain("L_middlefinger", HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal);
+        _lRing = BuildFingerChain("L_ringfinger", HumanBodyBones.LeftRingProximal, HumanBodyBones.LeftRingIntermediate, HumanBodyBones.LeftRingDistal);
+        _lLittle = BuildFingerChain("L_littlefinger", HumanBodyBones.LeftLittleProximal, HumanBodyBones.LeftLittleIntermediate, HumanBodyBones.LeftLittleDistal);
+        _lThumbChain = BuildFingerChain("L_thumbfinger", HumanBodyBones.LeftThumbProximal, HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.LeftThumbDistal);
+
+        _rIndex = BuildFingerChain("R_indexfinger", HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexIntermediate, HumanBodyBones.RightIndexDistal);
+        _rMiddleChain = BuildFingerChain("R_middlefinger", HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightMiddleDistal);
+        _rRing = BuildFingerChain("R_ringfinger", HumanBodyBones.RightRingProximal, HumanBodyBones.RightRingIntermediate, HumanBodyBones.RightRingDistal);
+        _rLittle = BuildFingerChain("R_littlefinger", HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate, HumanBodyBones.RightLittleDistal);
+        _rThumbChain = BuildFingerChain("R_thumbfinger", HumanBodyBones.RightThumbProximal, HumanBodyBones.RightThumbIntermediate, HumanBodyBones.RightThumbDistal);
 
         if (_lArm == null || _lElbow == null || _lHand == null ||
             _rArm == null || _rElbow == null || _rHand == null)
@@ -350,12 +414,10 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         Vector3 localThumb = thumb != null
             ? hand.InverseTransformDirection((thumb.position - hand.position).normalized)
             : fallbackLocalThumb;
-        // Project thumb orthogonal to fingers to form an orthonormal basis
         Vector3 localUp = localThumb - Vector3.Dot(localThumb, localFingers) * localFingers;
         if (localUp.sqrMagnitude < 0.001f) localUp = fallbackLocalThumb;
         localUp.Normalize();
 
-        // Maps controller/XR (+Z forward, +Y up) -> Sukuna hand bone (localFingers, localUp)
         return Quaternion.Inverse(Quaternion.LookRotation(localFingers, localUp));
     }
 
@@ -365,7 +427,6 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
             return;
 
         // 1. Gimbal-lock-free body alignment beneath XR Camera
-        // Using xrCamera.right projected onto XZ avoids spinning when looking straight up/down!
         if (followCameraXZAndYaw && xrCamera != null)
         {
             Vector3 flatRight = new Vector3(xrCamera.right.x, 0f, xrCamera.right.z);
@@ -384,19 +445,22 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         {
             SetActiveSource("Quest 3 OVRBody (IOBT)");
             _hasValidFrame = true;
-            return;
         }
-
         // 3. Fallback: OpenXR Left & Right Hand Controllers + Two-Bone Arm IK
-        if (enableControllerIkFallback && TryApplyControllerIkFallback())
+        else if (enableControllerIkFallback && TryApplyControllerIkFallback())
         {
             SetActiveSource("OpenXR Controllers (2-Bone IK Fallback)");
             _hasValidFrame = true;
-            return;
+        }
+        else
+        {
+            SetActiveSource("No Active Tracking Data");
+            _hasValidFrame = false;
         }
 
-        SetActiveSource("No Active Tracking Data");
-        _hasValidFrame = false;
+        // 4. Controller-driven finger curling (Trigger / Grip / Thumb touch & press)
+        if (enableFingerCurling)
+            UpdateFingerCurling();
     }
 
     private void SetActiveSource(string source)
@@ -407,6 +471,77 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
             _lastLoggedSource = source;
             Debug.Log($"[SukunaBodyTrackingDriver] Active tracking source -> {source}");
         }
+    }
+
+    private void UpdateFingerCurling()
+    {
+        float dt = Time.deltaTime;
+        float lerpT = 1f - Mathf.Exp(-fingerCurlSpeed * dt);
+
+        // Left Hand
+        float lTrig = _lTriggerAction != null ? _lTriggerAction.ReadValue<float>() : 0f;
+        bool lTrigTouch = _lTriggerTouchAction != null && _lTriggerTouchAction.ReadValue<float>() > 0.5f;
+        float lGrip = _lGripAction != null ? _lGripAction.ReadValue<float>() : 0f;
+        bool lGripPress = _lGripPressAction != null && _lGripPressAction.ReadValue<float>() > 0.5f;
+        bool lThumbTouch = _lThumbTouchAction != null && _lThumbTouchAction.ReadValue<float>() > 0.5f;
+
+        float lIndexTarget = ComputeButtonCurl(lTrig, lTrigTouch, false);
+        float lGripTarget = ComputeButtonCurl(lGrip, lGrip > 0.02f, lGripPress);
+        float lThumbTarget = Mathf.Max(lThumbTouch ? touchedCurlAmount * 1.4f : 0f, lGripTarget * 0.85f);
+
+        _lIndexCurl = Mathf.Lerp(_lIndexCurl, lIndexTarget, lerpT);
+        _lGripCurl = Mathf.Lerp(_lGripCurl, lGripTarget, lerpT);
+        _lThumbCurl = Mathf.Lerp(_lThumbCurl, lThumbTarget, lerpT);
+
+        ApplyFingerChainCurl(_lIndex, _lIndexCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lMiddleChain, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lRing, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lLittle, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lThumbChain, _lThumbCurl, new Vector3(0f, 1f, 0f), thumbCurlAnglesDeg);
+
+        // Right Hand
+        float rTrig = _rTriggerAction != null ? _rTriggerAction.ReadValue<float>() : 0f;
+        bool rTrigTouch = _rTriggerTouchAction != null && _rTriggerTouchAction.ReadValue<float>() > 0.5f;
+        float rGrip = _rGripAction != null ? _rGripAction.ReadValue<float>() : 0f;
+        bool rGripPress = _rGripPressAction != null && _rGripPressAction.ReadValue<float>() > 0.5f;
+        bool rThumbTouch = _rThumbTouchAction != null && _rThumbTouchAction.ReadValue<float>() > 0.5f;
+
+        float rIndexTarget = ComputeButtonCurl(rTrig, rTrigTouch, false);
+        float rGripTarget = ComputeButtonCurl(rGrip, rGrip > 0.02f, rGripPress);
+        float rThumbTarget = Mathf.Max(rThumbTouch ? touchedCurlAmount * 1.4f : 0f, rGripTarget * 0.85f);
+
+        _rIndexCurl = Mathf.Lerp(_rIndexCurl, rIndexTarget, lerpT);
+        _rGripCurl = Mathf.Lerp(_rGripCurl, rGripTarget, lerpT);
+        _rThumbCurl = Mathf.Lerp(_rThumbCurl, rThumbTarget, lerpT);
+
+        ApplyFingerChainCurl(_rIndex, _rIndexCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rMiddleChain, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rRing, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rLittle, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rThumbChain, _rThumbCurl, new Vector3(0f, -1f, 0f), thumbCurlAnglesDeg);
+    }
+
+    private float ComputeButtonCurl(float analogValue, bool isTouched, bool isPressed)
+    {
+        if (isPressed || analogValue > 0.05f)
+            return Mathf.Lerp(touchedCurlAmount, 1f, Mathf.Clamp01(analogValue));
+        if (isTouched)
+            return touchedCurlAmount;
+        return 0f;
+    }
+
+    private static void ApplyFingerChainCurl(FingerChain chain, float curl01, Vector3 localAxis, Vector3 maxAnglesDeg)
+    {
+        if (!chain.Valid)
+            return;
+
+        Vector3 axis = localAxis.sqrMagnitude > 0.001f ? localAxis.normalized : Vector3.forward;
+        if (chain.A != null)
+            chain.A.localRotation = chain.BindA * Quaternion.AngleAxis(maxAnglesDeg.x * curl01, axis);
+        if (chain.B != null)
+            chain.B.localRotation = chain.BindB * Quaternion.AngleAxis(maxAnglesDeg.y * curl01, axis);
+        if (chain.C != null)
+            chain.C.localRotation = chain.BindC * Quaternion.AngleAxis(maxAnglesDeg.z * curl01, axis);
     }
 
     private bool TryApplyOvrBodyTracking()
@@ -530,12 +665,10 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
 
         Vector3 dir = dist > 0.0001f ? toTarget / dist : Vector3.down;
 
-        // Law of cosines for shoulder angle
         float cosAngle = (upperLen * upperLen + clampedDist * clampedDist - lowerLen * lowerLen) / (2f * upperLen * clampedDist);
         cosAngle = Mathf.Clamp(cosAngle, -1f, 1f);
         float sinAngle = Mathf.Sqrt(Mathf.Max(0f, 1f - cosAngle * cosAngle));
 
-        // Orthogonal bend direction toward pole hint
         Vector3 poleDir = poleHintPos - shoulderPos;
         Vector3 bendAxis = poleDir - Vector3.Dot(poleDir, dir) * dir;
         if (bendAxis.sqrMagnitude < 0.00001f)
@@ -591,7 +724,9 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
 
         if (hand != null)
         {
-            Quaternion targetHandWorld = trackedWristWorldRot * handAlignmentOffset * Quaternion.Euler(wristEulerOffset);
+            // Pitch fingers away from the thumb-side (+X in standard controller frame) before mapping into Sukuna's hand bone axes
+            Quaternion pitchCorrection = Quaternion.Euler(wristPitchAwayFromThumb, 0f, 0f);
+            Quaternion targetHandWorld = trackedWristWorldRot * pitchCorrection * handAlignmentOffset * Quaternion.Euler(wristEulerOffset);
             hand.rotation = Quaternion.Slerp(hand.rotation, targetHandWorld, blend);
         }
     }

@@ -107,12 +107,14 @@ Shader "Skybox/JJK_Shibuya_Night"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 dir : TEXCOORD0;
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             float3 RotateAroundY(float3 v, float degrees)
@@ -126,6 +128,8 @@ Shader "Skybox/JJK_Shibuya_Night"
             Varyings vert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.dir = input.positionOS.xyz;
                 return output;
@@ -133,6 +137,7 @@ Shader "Skybox/JJK_Shibuya_Night"
 
             half4 frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 dir = normalize(RotateAroundY(input.dir, _Rotation));
                 float up = dir.y;
                 float upClamped = saturate(up);
