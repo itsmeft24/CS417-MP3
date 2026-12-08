@@ -41,6 +41,14 @@ public class SukunaHudController : MonoBehaviour
     private RectTransform _healthBarGroupRect;
     private Vector2 _healthBarBasePos;
 
+    // Accessibility theming (GameSettings: High Contrast / Simplified Text / Legible Text)
+    private RectTransform _canvasRect;
+    private Image _panelImage;
+    private Text _ceLabel;
+    private Text _healthLabel;
+    private SlantedBarGraphic _ceTrack;
+    private SlantedBarGraphic _healthTrack;
+
     // Runtime animation state
     private float _displayedCe01 = 1f;
     private float _sliverStart01;
@@ -68,12 +76,15 @@ public class SukunaHudController : MonoBehaviour
     {
         if (stats != null)
             stats.OnHealthDamaged += HandleHealthDamaged;
+        GameSettings.Changed += HandleSettingsChanged;
+        ApplyAccessibilityTheme();
     }
 
     private void OnDisable()
     {
         if (stats != null)
             stats.OnHealthDamaged -= HandleHealthDamaged;
+        GameSettings.Changed -= HandleSettingsChanged;
     }
 
     private void Start()
@@ -110,6 +121,7 @@ public class SukunaHudController : MonoBehaviour
         _hudCanvas.sortingOrder = 100;
 
         RectTransform canvasRect = canvasGo.GetComponent<RectTransform>();
+        _canvasRect = canvasRect;
         canvasRect.sizeDelta = new Vector2(360f, 152f);
         float s = hudScaleMetersPerPixel * _worldScale;
         canvasRect.localScale = new Vector3(s, s, s);
@@ -118,6 +130,7 @@ public class SukunaHudController : MonoBehaviour
         GameObject panelGo = new GameObject("HUD_Panel");
         panelGo.transform.SetParent(canvasGo.transform, false);
         Image panelImg = panelGo.AddComponent<Image>();
+        _panelImage = panelImg;
         panelImg.color = new Color(0.205f, 0.205f, 0.215f, 0.94f);
         RectTransform panelRect = panelGo.GetComponent<RectTransform>();
         panelRect.anchorMin = Vector2.zero;
@@ -130,18 +143,19 @@ public class SukunaHudController : MonoBehaviour
             font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
         // --- TOP SECTION: CURSED ENERGY ---
-        CreateLabel(panelGo.transform, "CE_Label", "CURSED ENERGY", font, 20, new Vector2(18f, -8f), new Vector2(324f, 26f));
+        _ceLabel = CreateLabel(panelGo.transform, "CE_Label", "CURSED ENERGY", font, 20, new Vector2(18f, -8f), new Vector2(324f, 26f));
 
         GameObject ceTrackGo = CreateBarContainer(panelGo.transform, "CE_BarGroup", new Vector2(18f, -36f), new Vector2(324f, 22f));
         // Dark teal empty CE track (#196A7D)
         SlantedBarGraphic ceTrack = CreateSlantedGraphic(ceTrackGo.transform, "CE_Track", new Color(0.098f, 0.416f, 0.490f, 1f), -9f);
+        _ceTrack = ceTrack;
         ceTrack.SetRange(0f, 1f);
         // Bright cyan CE fill (#27C5F5)
         _ceFillBar = CreateSlantedGraphic(ceTrackGo.transform, "CE_Fill", new Color(0.153f, 0.773f, 0.961f, 1f), -9f);
         _ceFillBar.SetRange(0f, 1f);
 
         // --- BOTTOM SECTION: HEALTH ---
-        CreateLabel(panelGo.transform, "Health_Label", "HEALTH", font, 30, new Vector2(18f, -66f), new Vector2(324f, 36f));
+        _healthLabel = CreateLabel(panelGo.transform, "Health_Label", "HEALTH", font, 30, new Vector2(18f, -66f), new Vector2(324f, 36f));
 
         GameObject hpGroupGo = CreateBarContainer(panelGo.transform, "Health_BarGroup", new Vector2(18f, -108f), new Vector2(324f, 28f));
         _healthBarGroupRect = hpGroupGo.GetComponent<RectTransform>();
@@ -149,6 +163,7 @@ public class SukunaHudController : MonoBehaviour
 
         // Dark green empty health track (#1D7A22)
         SlantedBarGraphic hpTrack = CreateSlantedGraphic(hpGroupGo.transform, "Health_Track", new Color(0.114f, 0.478f, 0.133f, 1f), -10f);
+        _healthTrack = hpTrack;
         hpTrack.SetRange(0f, 1f);
         // Bright green health fill (#2CE636)
         _healthFillBar = CreateSlantedGraphic(hpGroupGo.transform, "Health_Fill", new Color(0.173f, 0.902f, 0.212f, 1f), -10f);
@@ -158,7 +173,7 @@ public class SukunaHudController : MonoBehaviour
         _healthDamageSliver.SetRange(0f, 0f);
     }
 
-    private static void CreateLabel(Transform parent, string name, string content, Font font, int fontSize, Vector2 topLeftPos, Vector2 size)
+    private static Text CreateLabel(Transform parent, string name, string content, Font font, int fontSize, Vector2 topLeftPos, Vector2 size)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -178,6 +193,7 @@ public class SukunaHudController : MonoBehaviour
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = topLeftPos;
         rt.sizeDelta = size;
+        return txt;
     }
 
     private static GameObject CreateBarContainer(Transform parent, string name, Vector2 topLeftPos, Vector2 size)
@@ -208,6 +224,60 @@ public class SukunaHudController : MonoBehaviour
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
         return g;
+    }
+
+    private void HandleSettingsChanged(SettingsChange change)
+    {
+        if ((change & (SettingsChange.Contrast | SettingsChange.Text)) != 0)
+            ApplyAccessibilityTheme();
+    }
+
+    /// <summary>
+    /// Re-styles the HUD for the current accessibility settings:
+    ///  - High Contrast: opaque black panel with white border, outlined text, darker tracks behind brighter fills.
+    ///  - Simplified Text: upright bold font (no italics) in sentence case.
+    ///  - Legible Text: larger labels and a 20% larger HUD.
+    /// </summary>
+    private void ApplyAccessibilityTheme()
+    {
+        if (_panelImage == null)
+            return;
+
+        bool hc = GameSettings.HighContrast;
+
+        _panelImage.color = hc ? Color.black : new Color(0.205f, 0.205f, 0.215f, 0.94f);
+        UiTheme.SetOutline(_panelImage, Color.white, hc ? 3f : 0f);
+
+        if (_ceTrack != null)
+            _ceTrack.color = hc ? new Color(0.02f, 0.16f, 0.20f, 1f) : new Color(0.098f, 0.416f, 0.490f, 1f);
+        if (_ceFillBar != null)
+            _ceFillBar.color = hc ? new Color(0.35f, 0.90f, 1f, 1f) : new Color(0.153f, 0.773f, 0.961f, 1f);
+        if (_healthTrack != null)
+            _healthTrack.color = hc ? new Color(0.03f, 0.18f, 0.04f, 1f) : new Color(0.114f, 0.478f, 0.133f, 1f);
+        if (_healthFillBar != null)
+            _healthFillBar.color = hc ? new Color(0.35f, 1f, 0.35f, 1f) : new Color(0.173f, 0.902f, 0.212f, 1f);
+        if (_healthDamageSliver != null)
+            _healthDamageSliver.color = hc ? new Color(1f, 0.1f, 0.1f, 0.9f) : new Color(1.0f, 0.18f, 0.18f, 0.58f);
+
+        StyleLabel(_ceLabel, "Cursed Energy", 20, hc);
+        StyleLabel(_healthLabel, "Health", 30, hc);
+
+        if (_canvasRect != null)
+        {
+            float s = hudScaleMetersPerPixel * _worldScale * (GameSettings.LegibleText ? 1.2f : 1f);
+            _canvasRect.localScale = new Vector3(s, s, s);
+        }
+    }
+
+    private static void StyleLabel(Text label, string content, int baseSize, bool highContrast)
+    {
+        if (label == null)
+            return;
+        label.text = UiTheme.Caps(content);
+        label.fontSize = UiTheme.FontSize(baseSize);
+        label.fontStyle = GameSettings.SimplifiedText ? FontStyle.Bold : FontStyle.BoldAndItalic;
+        label.color = Color.white;
+        UiTheme.SetOutline(label, Color.black, highContrast ? 1.5f : 0f);
     }
 
     private void HandleHealthDamaged(float oldHealth, float newHealth, float maxHealth)
