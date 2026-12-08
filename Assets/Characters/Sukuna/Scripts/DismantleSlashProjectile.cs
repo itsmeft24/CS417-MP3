@@ -84,10 +84,50 @@ public class DismantleSlashProjectile : MonoBehaviour
         _currentLength += _lengthGrowthPerSecond * dt;
 
         CheckKoGuyHits(prevPos, step);
+        CheckBuildingHits(prevPos, step);
         UpdateLineEndpoints();
 
         if (_distanceTraveled >= _maxDistance)
             Destroy(gameObject);
+    }
+
+    private void CheckBuildingHits(Vector3 prevPos, float step)
+    {
+        var buildings = ShibuyaSliceableBuilding.ActiveBuildings;
+        if (buildings.Count == 0)
+            return;
+
+        float halfLen = _currentLength * 0.5f;
+
+        for (int i = buildings.Count - 1; i >= 0; i--)
+        {
+            ShibuyaSliceableBuilding bldg = buildings[i];
+            if (bldg == null)
+                continue;
+
+            Bounds b = bldg.WorldBounds;
+            // Projected extents of the building AABB onto our 3 orthonormal slash axes
+            Vector3 ext = b.extents;
+            float rTravel = Mathf.Abs(_travelDirection.x) * ext.x + Mathf.Abs(_travelDirection.y) * ext.y + Mathf.Abs(_travelDirection.z) * ext.z;
+            float rSlash  = Mathf.Abs(_slashAxis.x) * ext.x + Mathf.Abs(_slashAxis.y) * ext.y + Mathf.Abs(_slashAxis.z) * ext.z;
+            float rNormal = Mathf.Abs(_cutNormal.x) * ext.x + Mathf.Abs(_cutNormal.y) * ext.y + Mathf.Abs(_cutNormal.z) * ext.z;
+
+            Vector3 toCenter = b.center - prevPos;
+            float alongTravel = Vector3.Dot(toCenter, _travelDirection);
+            if (alongTravel < -rTravel || alongTravel > step + rTravel)
+                continue;
+
+            float alongSlash = Mathf.Abs(Vector3.Dot(toCenter, _slashAxis));
+            if (alongSlash > halfLen + rSlash)
+                continue;
+
+            float offPlane = Mathf.Abs(Vector3.Dot(toCenter, _cutNormal));
+            if (offPlane > rNormal * 0.92f)
+                continue;
+
+            Vector3 cutPoint = prevPos + _travelDirection * Mathf.Clamp(alongTravel, 0f, step);
+            bldg.TryApplyDismantleSlice(_slashId, cutPoint, _cutNormal);
+        }
     }
 
     private void CheckKoGuyHits(Vector3 prevPos, float step)

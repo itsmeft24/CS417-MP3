@@ -41,6 +41,8 @@ public class SukunaGestureRecognizer : MonoBehaviour
     public Text gestureText;
 
     [Header("World Space Elbow Canvas")]
+    [Tooltip("Show or hide the debug gesture HUD attached to Sukuna's elbow (hidden by default).")]
+    public bool showElbowHud = false;
     [Tooltip("Anchor HUD to Left Elbow (true) or Right Elbow (false).")]
     public bool anchorToLeftElbow = true;
     [Tooltip("Offset from Sukuna's elbow in real-world meters (auto-scaled to match Sukuna's world scale).")]
@@ -294,6 +296,8 @@ public class SukunaGestureRecognizer : MonoBehaviour
         textRect.anchorMax = Vector2.one;
         textRect.offsetMin = new Vector2(20f, 12f);
         textRect.offsetMax = new Vector2(-20f, -12f);
+
+        gestureCanvas.gameObject.SetActive(showElbowHud);
     }
 
     // Run in LateUpdate after SukunaBodyTrackingDriver updates bone transforms
@@ -303,9 +307,16 @@ public class SukunaGestureRecognizer : MonoBehaviour
             xrCamera = bodyDriver.xrCamera;
 
         EvaluateGestures();
-        UpdateElbowCanvasTransform();
-        if (gestureText != null)
-            gestureText.text = FormatHudText();
+
+        if (gestureCanvas != null && gestureCanvas.gameObject.activeSelf != showElbowHud)
+            gestureCanvas.gameObject.SetActive(showElbowHud);
+
+        if (showElbowHud)
+        {
+            UpdateElbowCanvasTransform();
+            if (gestureText != null)
+                gestureText.text = FormatHudText();
+        }
     }
 
     private void EvaluateGestures()

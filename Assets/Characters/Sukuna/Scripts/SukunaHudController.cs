@@ -17,9 +17,9 @@ public class SukunaHudController : MonoBehaviour
 
     [Header("Lower-Left View Placement (Camera-Local Meters, Auto-Scaled)")]
     [Tooltip("Camera-local offset in meters (negative X = left, negative Y = bottom, positive Z = forward).")]
-    public Vector3 cameraLocalOffsetMeters = new Vector3(-0.34f, -0.23f, 0.85f);
+    public Vector3 cameraLocalOffsetMeters = new Vector3(-0.43f, -0.30f, 0.85f);
     [Tooltip("Perspectival tilt matching the SVG mockup's angled lower-left look.")]
-    public Vector3 hudLocalEulerAngles = new Vector3(12f, 20f, 5f);
+    public Vector3 hudLocalEulerAngles = new Vector3(14f, 24f, 5f);
     [Tooltip("Physical UI scale factor in meters per UI pixel.")]
     public float hudScaleMetersPerPixel = 0.00058f;
 
