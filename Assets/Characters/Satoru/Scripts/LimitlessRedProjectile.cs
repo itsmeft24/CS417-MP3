@@ -22,7 +22,7 @@ public class LimitlessRedProjectile : MonoBehaviour
     private float _distanceTraveled;
     private bool _initialized;
 
-    private readonly HashSet<int> _carvedMeshIds = new HashSet<int>();
+    private readonly HashSet<GameObject> _carvedMeshIds = new HashSet<GameObject>();
     private readonly RaycastHit[] _hitBuffer = new RaycastHit[32];
 
     public void Initialize(
@@ -186,7 +186,7 @@ public class LimitlessRedProjectile : MonoBehaviour
         if (target == null)
             return;
 
-        int id = target.GetInstanceID();
+        GameObject id = target; // track the object itself (GetInstanceID is removed in Unity 6.5)
         if (_carvedMeshIds.Contains(id))
             return;
 
