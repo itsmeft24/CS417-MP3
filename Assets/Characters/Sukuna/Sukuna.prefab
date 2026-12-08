@@ -264,11 +264,6 @@ MonoBehaviour:
   lineWidthMeters: 0.045
   maxDistanceMeters: 400
   slashColor: {r: 4.5, g: 0.12, b: 0.12, a: 1}
---- !u!95 &8829018063173235060 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
-  m_PrefabInstance: {fileID: 3165024001738280165}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &777200001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,3 +323,8 @@ MonoBehaviour:
   collisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!95 &8829018063173235060 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+  m_PrefabInstance: {fileID: 3165024001738280165}
+  m_PrefabAsset: {fileID: 0}
