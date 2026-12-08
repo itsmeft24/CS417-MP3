@@ -51,7 +51,10 @@ public static class SukunaXRSetup
         driver.hideNonArmMeshes = true;
         driver.ApplyMeshVisibility();
 
-        // 4. Create or update XR Origin (Sukuna) aligned to Sukuna's transform (as a sibling so camera-follow has no feedback loop)
+        // Detect Sukuna's true world scale (SK_CP_020_10 is imported at 100x = cm-to-units, matching Shibuya MAP_15)
+        float worldScale = DetectCharacterWorldScale(sceneSukuna);
+
+        // 4. Create or update XR Origin (Sukuna) aligned to Sukuna's transform and scale
         GameObject xrOriginGo = GameObject.Find(XrOriginName);
         if (xrOriginGo != null)
             UnityEngine.Object.DestroyImmediate(xrOriginGo);
@@ -61,11 +64,14 @@ public static class SukunaXRSetup
         xrOriginGo = new GameObject(XrOriginName);
         xrOriginGo.transform.position = sceneSukuna.transform.position;
         xrOriginGo.transform.rotation = sceneSukuna.transform.rotation;
-        xrOriginGo.transform.localScale = Vector3.one;
+        xrOriginGo.transform.localScale = Vector3.one * worldScale;
 
         XROrigin xrOrigin = xrOriginGo.AddComponent<XROrigin>();
         xrOrigin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
         xrOrigin.CameraYOffset = 0f;
+
+        OVRManager ovrManager = xrOriginGo.AddComponent<OVRManager>();
+        ovrManager.trackingOriginType = OVRManager.TrackingOrigin.FloorLevel;
 
         OVRBody ovrBody = xrOriginGo.AddComponent<OVRBody>();
 
@@ -76,15 +82,15 @@ public static class SukunaXRSetup
         camOffsetGo.transform.localRotation = Quaternion.identity;
         xrOrigin.CameraFloorOffsetObject = camOffsetGo;
 
-        // XR Main Camera
+        // XR Main Camera (localPosition y=1.62 in tracking meters -> 162 units at 100x scale = Sukuna eye height)
         GameObject camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
         camGo.transform.SetParent(camOffsetGo.transform, false);
         camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
 
         Camera cam = camGo.AddComponent<Camera>();
-        cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 100000f; // Supports Shibuya's 100x scale if needed
+        cam.nearClipPlane = 0.05f * worldScale;
+        cam.farClipPlane = 5000f * worldScale;
         camGo.AddComponent<AudioListener>();
         var urpCam = camGo.AddComponent<UniversalAdditionalCameraData>();
         urpCam.renderPostProcessing = true;
@@ -105,6 +111,9 @@ public static class SukunaXRSetup
         driver.trackingSpace = camOffsetGo.transform;
         driver.xrCamera = camGo.transform;
         driver.rigController = sceneSukuna.GetComponent<SukunaRigController>();
+        driver.autoDetectHeadHeight = true;
+        driver.enableControllerIkFallback = true;
+        driver.headToRootOffset = new Vector3(0f, -1.62f * worldScale, -0.08f * worldScale);
         EditorUtility.SetDirty(driver);
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -112,9 +121,9 @@ public static class SukunaXRSetup
 
         Debug.Log(
             $"[SukunaXRSetup] Complete! " +
+            $"Detected Sukuna worldScale={worldScale:F1} (XR Origin scaled to match). " +
             $"BodyTracking enabled in OVRProjectConfig & AndroidManifest.xml. " +
-            $"Sukuna.prefab meshes: {visibleCount} visible (arms/hands), {hiddenCount} hidden by default. " +
-            $"Created '{XrOriginName}' with OVRBody + TrackedPoseDriver and wired it to SukunaBodyTrackingDriver."
+            $"Sukuna.prefab meshes: {visibleCount} visible (arms/hands), {hiddenCount} hidden by default."
         );
     }
 
@@ -209,9 +218,34 @@ public static class SukunaXRSetup
         Debug.Log($"[SukunaXRSetup] Hidden body meshes ({hiddenCount}): {string.Join(", ", hiddenNames)}");
     }
 
+    private static float DetectCharacterWorldScale(GameObject sukunaRoot)
+    {
+        Animator anim = sukunaRoot.GetComponent<Animator>();
+        Transform head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+        if (head == null)
+        {
+            foreach (Transform t in sukunaRoot.GetComponentsInChildren<Transform>(true))
+            {
+                if (string.Equals(t.name, "head", StringComparison.OrdinalIgnoreCase))
+                {
+                    head = t;
+                    break;
+                }
+            }
+        }
+
+        if (head != null)
+        {
+            float headHeight = head.position.y - sukunaRoot.transform.position.y;
+            if (headHeight > 20f)
+                return 100f; // cm-scale character matching Shibuya MAP_15
+        }
+        return 1f;
+    }
+
     private static void DisableOtherMainCameras()
     {
-        foreach (Camera cam in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+        foreach (Camera cam in UnityEngine.Object.FindObjectsByType<Camera>())
         {
             if (cam.CompareTag("MainCamera") && cam.transform.root.name != XrOriginName)
             {
