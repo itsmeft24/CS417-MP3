@@ -48,9 +48,41 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3998865564498920701, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1926636164213489525, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1914994474952072611, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1463996747870367827, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -489857895643712426, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Name
       value: Sukuna
+      objectReference: {fileID: 0}
+    - target: {fileID: 3023098427412561093, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4169797388621371411, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5337381692140296791, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Controller
@@ -60,6 +92,14 @@ PrefabInstance:
       propertyPath: m_CullingMode
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5914125921603481525, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7179247084986305550, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -67,6 +107,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5072314868513201227}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2437233887712205173}
   m_SourcePrefab: {fileID: 100100000, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
 --- !u!1 &2822918444414874036 stripped
 GameObject:
@@ -91,6 +134,33 @@ MonoBehaviour:
   lookAtBodyWeight: 0.25
   lookAtHeadWeight: 0.85
   lookAtEyesWeight: 0.5
+--- !u!114 &2437233887712205173
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2822918444414874036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a70366342d7d5d4a98f1e443d30d394, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SukunaBodyTrackingDriver
+  ovrBody: {fileID: 0}
+  trackingSpace: {fileID: 0}
+  xrCamera: {fileID: 0}
+  rigController: {fileID: 5072314868513201227}
+  hideNonArmMeshes: 1
+  visibleMeshKeywords:
+  - _Arms
+  - _Hands
+  followCameraXZAndYaw: 1
+  headToRootOffset: {x: 0, y: -1.62, z: -0.08}
+  collarWeight: 0.45
+  armRotationSmoothing: 0
+  leftWristEulerOffset: {x: 0, y: 0, z: 0}
+  rightWristEulerOffset: {x: 0, y: 0, z: 0}
+  drawTrackedJointGizmos: 1
 --- !u!95 &8829018063173235060 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
