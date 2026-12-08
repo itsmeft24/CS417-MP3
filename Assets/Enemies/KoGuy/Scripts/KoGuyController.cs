@@ -42,6 +42,12 @@ public class KoGuyController : MonoBehaviour
 
     public event Action<KoGuyController> OnKilled;
 
+    /// <summary>Fired when any Ko-Guy is killed (for achievements / tutorials).</summary>
+    public static event Action<KoGuyController> AnyKilled;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticEvents() => AnyKilled = null;
+
     private Vector3 _homeCenter;
     private Vector3 _grazeTarget;
     private float _idleTimer;
@@ -232,6 +238,7 @@ public class KoGuyController : MonoBehaviour
             _isDying = true;
             _sliceWindowTimer = multiSliceWindowSeconds;
             OnKilled?.Invoke(this);
+            AnyKilled?.Invoke(this);
 
             MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
             foreach (MeshFilter mf in childFilters)

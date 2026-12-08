@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,6 +15,14 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
     public float groundY = 0f;
     public float worldScale = 100f;
     public int remainingSlices = 3;
+    [Tooltip("True for pieces created by slicing. Only original buildings count toward 'buildings destroyed'.")]
+    public bool isFragment;
+
+    /// <summary>Fired the first time an original (un-sliced) building is cut apart by Dismantle.</summary>
+    public static event Action<ShibuyaSliceableBuilding> OriginalBuildingDestroyed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticEvents() => OriginalBuildingDestroyed = null;
 
     private MeshFilter _meshFilter;
     private MeshRenderer _meshRenderer;
@@ -102,6 +111,9 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
             AttachSliceable(negGo, nextSlices, slashId);
         }
 
+        if (!isFragment)
+            OriginalBuildingDestroyed?.Invoke(this);
+
         ActiveBuildings.Remove(this);
         Destroy(gameObject);
         return true;
@@ -146,6 +158,7 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         sb.groundY = groundY;
         sb.worldScale = worldScale;
         sb.remainingSlices = nextSlices;
+        sb.isFragment = true;
         sb._processedSlashIds.Add(ignoreSlashId);
     }
 }
