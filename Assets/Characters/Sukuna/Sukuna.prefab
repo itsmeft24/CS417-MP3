@@ -130,6 +130,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2437233887712205173}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5152153979322161600}
   m_SourcePrefab: {fileID: 100100000, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
 --- !u!1 &2822918444414874036 stripped
 GameObject:
@@ -191,9 +194,38 @@ MonoBehaviour:
   fingerCurlSpeed: 14
   fingerCurlAnglesDeg: {x: 65, y: 85, z: 65}
   thumbCurlAnglesDeg: {x: 30, y: 40, z: 45}
-  leftFingerCurlAxis: {x: 0, y: 0, z: -1}
-  rightFingerCurlAxis: {x: 0, y: 0, z: 1}
+  invertFingerCurl: 0
   drawTrackedJointGizmos: 1
+--- !u!114 &5152153979322161600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2822918444414874036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7799acaa60d96b4eb8b2dffa39ed89c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SukunaGestureRecognizer
+  bodyDriver: {fileID: 2437233887712205173}
+  xrCamera: {fileID: 0}
+  gestureCanvas: {fileID: 0}
+  gestureText: {fileID: 0}
+  anchorToLeftElbow: 1
+  elbowOffsetMeters: {x: -0.18, y: 0.14, z: 0.08}
+  canvasScaleMeters: 0.0007
+  knuckleTouchDistanceMeters: 0.13
+  indexTipTouchDistanceMeters: 0.13
+  thumbTouchDistanceMeters: 0.13
+  minInwardAlignment: -0.1
+  flickSpeedThreshold: 3.2
+  flickCooldown: 0.25
+  flickDisplayDuration: 0.75
+  leftHandState: 0
+  leftFlickState: 0
+  rightHandState: 0
+  rightFlickState: 0
 --- !u!95 &8829018063173235060 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
