@@ -45,18 +45,21 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     [Tooltip("Move and rotate Sukuna's root horizontally to stay anchored beneath the XR Camera.")]
     public bool followCameraXZAndYaw = true;
 
-    [Tooltip("Automatically compute vertical eye-to-root offset from Sukuna's actual head bone height at startup.")]
+    [Tooltip("Automatically compute vertical eye-to-root offset from Sukuna's eye bones (L_eye/R_eye) at startup.")]
     public bool autoDetectHeadHeight = true;
 
-    [Tooltip("Offset from XR Camera to Sukuna's root (in world units). Auto-filled from Sukuna's head bone if autoDetectHeadHeight is enabled.")]
-    public Vector3 headToRootOffset = new Vector3(0f, -1.62f, -0.08f);
+    [Tooltip("Extra fine-tuning offset in real-world meters (Y > 0 lowers Sukuna's shoulders relative to your eyes; Z < 0 pushes shoulders further back).")]
+    public Vector3 eyePositionFineTuneMeters = new Vector3(0f, 0.04f, -0.06f);
+
+    [Tooltip("Offset from XR Camera to Sukuna's root (in world units). Auto-filled from Sukuna's eye height if autoDetectHeadHeight is enabled.")]
+    public Vector3 headToRootOffset = new Vector3(0f, -1.66f, -0.14f);
 
     [Header("Arm Tracking Tuning")]
     [Range(0f, 1f)] public float collarWeight = 0.45f;
     [Range(0f, 1f)] public float armRotationSmoothing = 0.0f;
-    [Tooltip("Optional Euler tweak applied to Left Hand wrist orientation (degrees).")]
+    [Tooltip("Extra Euler tweak applied to Left Hand wrist orientation after automatic bind-pose alignment (degrees).")]
     public Vector3 leftWristEulerOffset = Vector3.zero;
-    [Tooltip("Optional Euler tweak applied to Right Hand wrist orientation (degrees).")]
+    [Tooltip("Extra Euler tweak applied to Right Hand wrist orientation after automatic bind-pose alignment (degrees).")]
     public Vector3 rightWristEulerOffset = Vector3.zero;
 
     [Header("Debug")]
@@ -65,18 +68,22 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     // Cached Sukuna skeleton bones
     private Transform _chest;
     private Transform _head;
-    private Transform _lCollar, _lArm, _lElbow, _lHand;
-    private Transform _rCollar, _rArm, _rElbow, _rHand;
+    private Transform _lEye, _rEye;
+    private Transform _lCollar, _lArm, _lElbow, _lHand, _lMiddle, _lThumb;
+    private Transform _rCollar, _rArm, _rElbow, _rHand, _rMiddle, _rThumb;
 
     // Bind-pose cached data
     private Quaternion _lCollarBindLocal, _lArmBindLocal, _lElbowBindLocal, _lHandBindLocal;
     private Quaternion _rCollarBindLocal, _rArmBindLocal, _rElbowBindLocal, _rHandBindLocal;
     private Vector3 _lUpperBindDirLocal, _lLowerBindDirLocal;
     private Vector3 _rUpperBindDirLocal, _rLowerBindDirLocal;
+    private Quaternion _lHandFromControllerRot = Quaternion.identity;
+    private Quaternion _rHandFromControllerRot = Quaternion.identity;
     private float _lUpperLen, _lLowerLen;
     private float _rUpperLen, _rLowerLen;
     private float _worldScale = 1f;
     private bool _bindPoseCaptured;
+    private string _lastLoggedSource = "";
 
     // OpenXR Controller fallback InputActions
     private InputAction _leftPosAction;
@@ -253,16 +260,22 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     {
         _chest = FindBone("chest", HumanBodyBones.UpperChest);
         _head = FindBone("head", HumanBodyBones.Head);
+        _lEye = FindBone("L_eye", HumanBodyBones.LeftEye);
+        _rEye = FindBone("R_eye", HumanBodyBones.RightEye);
 
         _lCollar = FindBone("L_collar", HumanBodyBones.LeftShoulder);
         _lArm = FindBone("L_arm", HumanBodyBones.LeftUpperArm);
         _lElbow = FindBone("L_elbow", HumanBodyBones.LeftLowerArm);
         _lHand = FindBone("L_hand", HumanBodyBones.LeftHand);
+        _lMiddle = FindBone("L_middlefinger_A", HumanBodyBones.LeftMiddleProximal);
+        _lThumb = FindBone("L_thumbfinger_A", HumanBodyBones.LeftThumbProximal);
 
         _rCollar = FindBone("R_collar", HumanBodyBones.RightShoulder);
         _rArm = FindBone("R_arm", HumanBodyBones.RightUpperArm);
         _rElbow = FindBone("R_elbow", HumanBodyBones.RightLowerArm);
         _rHand = FindBone("R_hand", HumanBodyBones.RightHand);
+        _rMiddle = FindBone("R_middlefinger_A", HumanBodyBones.RightMiddleProximal);
+        _rThumb = FindBone("R_thumbfinger_A", HumanBodyBones.RightThumbProximal);
 
         if (_lArm == null || _lElbow == null || _lHand == null ||
             _rArm == null || _rElbow == null || _rHand == null)
@@ -292,18 +305,58 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _rUpperBindDirLocal = _rArm.InverseTransformDirection((_rElbow.position - _rArm.position).normalized).normalized;
         _rLowerBindDirLocal = _rElbow.InverseTransformDirection((_rHand.position - _rElbow.position).normalized).normalized;
 
-        // Auto-detect Sukuna's true world height & scale (e.g. ~162 units when SK_CP_020_10 is at scale 100)
-        if (autoDetectHeadHeight && _head != null)
+        // Compute exact bind-pose wrist alignment from controller/XR standard frame (+Z fingers, +Y thumb/up)
+        // to Sukuna's local hand bone axes (L_hand fingers=-X, R_hand fingers=+X, thumb=+Z).
+        _lHandFromControllerRot = ComputeHandAlignmentOffset(_lHand, _lMiddle, _lThumb, new Vector3(-1f, 0f, 0f), new Vector3(0f, 0f, 1f));
+        _rHandFromControllerRot = ComputeHandAlignmentOffset(_rHand, _rMiddle, _rThumb, new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f));
+
+        // Auto-detect Sukuna's true eye height (using L_eye/R_eye midpoint so camera sits at his eyes, not his neck/chin)
+        if (autoDetectHeadHeight)
         {
-            float headHeight = _head.position.y - transform.position.y;
-            if (headHeight > 0.1f)
+            Vector3 eyePos;
+            if (_lEye != null && _rEye != null)
+                eyePos = (_lEye.position + _rEye.position) * 0.5f;
+            else if (_head != null)
+                eyePos = _head.position + Vector3.up * (_lUpperLen * 0.45f);
+            else
+                eyePos = transform.position + Vector3.up * 1.66f;
+
+            float eyeHeight = eyePos.y - transform.position.y;
+            if (eyeHeight > 0.1f)
             {
-                _worldScale = headHeight / 1.62f;
-                headToRootOffset = new Vector3(0f, -headHeight, -0.08f * _worldScale);
+                _worldScale = eyeHeight / 1.66f;
+                Vector3 eyeLocalFromRoot = transform.InverseTransformPoint(eyePos);
+                headToRootOffset = new Vector3(
+                    -eyeLocalFromRoot.x + eyePositionFineTuneMeters.x * _worldScale,
+                    -eyeLocalFromRoot.y - eyePositionFineTuneMeters.y * _worldScale,
+                    -eyeLocalFromRoot.z + eyePositionFineTuneMeters.z * _worldScale
+                );
             }
         }
 
         _bindPoseCaptured = true;
+    }
+
+    private static Quaternion ComputeHandAlignmentOffset(
+        Transform hand, Transform middleFinger, Transform thumb,
+        Vector3 fallbackLocalFingers, Vector3 fallbackLocalThumb)
+    {
+        Vector3 localFingers = middleFinger != null
+            ? hand.InverseTransformDirection((middleFinger.position - hand.position).normalized)
+            : fallbackLocalFingers;
+        if (localFingers.sqrMagnitude < 0.001f) localFingers = fallbackLocalFingers;
+        localFingers.Normalize();
+
+        Vector3 localThumb = thumb != null
+            ? hand.InverseTransformDirection((thumb.position - hand.position).normalized)
+            : fallbackLocalThumb;
+        // Project thumb orthogonal to fingers to form an orthonormal basis
+        Vector3 localUp = localThumb - Vector3.Dot(localThumb, localFingers) * localFingers;
+        if (localUp.sqrMagnitude < 0.001f) localUp = fallbackLocalThumb;
+        localUp.Normalize();
+
+        // Maps controller/XR (+Z forward, +Y up) -> Sukuna hand bone (localFingers, localUp)
+        return Quaternion.Inverse(Quaternion.LookRotation(localFingers, localUp));
     }
 
     private void LateUpdate()
@@ -329,7 +382,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         // 2. Primary: Meta Quest 3 Native Inside-Out Body Tracking (OVRBody)
         if (TryApplyOvrBodyTracking())
         {
-            activeTrackingSource = "Quest 3 OVRBody (IOBT)";
+            SetActiveSource("Quest 3 OVRBody (IOBT)");
             _hasValidFrame = true;
             return;
         }
@@ -337,13 +390,23 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         // 3. Fallback: OpenXR Left & Right Hand Controllers + Two-Bone Arm IK
         if (enableControllerIkFallback && TryApplyControllerIkFallback())
         {
-            activeTrackingSource = "OpenXR Controllers (2-Bone IK Fallback)";
+            SetActiveSource("OpenXR Controllers (2-Bone IK Fallback)");
             _hasValidFrame = true;
             return;
         }
 
-        activeTrackingSource = "No Active Tracking Data";
+        SetActiveSource("No Active Tracking Data");
         _hasValidFrame = false;
+    }
+
+    private void SetActiveSource(string source)
+    {
+        activeTrackingSource = source;
+        if (!string.Equals(_lastLoggedSource, source, StringComparison.Ordinal))
+        {
+            _lastLoggedSource = source;
+            Debug.Log($"[SukunaBodyTrackingDriver] Active tracking source -> {source}");
+        }
     }
 
     private bool TryApplyOvrBodyTracking()
@@ -380,7 +443,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                 _lCollarBindLocal, _lArmBindLocal, _lElbowBindLocal,
                 _lUpperBindDirLocal, _lLowerBindDirLocal,
                 hasLCollar, _dbgLShoulder, _dbgLUpper, _dbgLElbow, _dbgLWrist,
-                lWristRot, leftWristEulerOffset
+                lWristRot, _lHandFromControllerRot, leftWristEulerOffset
             );
         }
 
@@ -397,7 +460,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                 _rCollarBindLocal, _rArmBindLocal, _rElbowBindLocal,
                 _rUpperBindDirLocal, _rLowerBindDirLocal,
                 hasRCollar, _dbgRShoulder, _dbgRUpper, _dbgRElbow, _dbgRWrist,
-                rWristRot, rightWristEulerOffset
+                rWristRot, _rHandFromControllerRot, rightWristEulerOffset
             );
         }
 
@@ -425,7 +488,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                 _lCollarBindLocal, _lArmBindLocal, _lElbowBindLocal,
                 _lUpperBindDirLocal, _lLowerBindDirLocal,
                 false, Vector3.zero, _dbgLUpper, _dbgLElbow, _dbgLWrist,
-                lTargetRot, leftWristEulerOffset
+                lTargetRot, _lHandFromControllerRot, leftWristEulerOffset
             );
             anyMoved = true;
         }
@@ -447,7 +510,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
                 _rCollarBindLocal, _rArmBindLocal, _rElbowBindLocal,
                 _rUpperBindDirLocal, _rLowerBindDirLocal,
                 false, Vector3.zero, _dbgRUpper, _dbgRElbow, _dbgRWrist,
-                rTargetRot, rightWristEulerOffset
+                rTargetRot, _rHandFromControllerRot, rightWristEulerOffset
             );
             anyMoved = true;
         }
@@ -487,7 +550,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         Quaternion collarBindLocal, Quaternion upperBindLocal, Quaternion elbowBindLocal,
         Vector3 upperBindDirLocal, Vector3 lowerBindDirLocal,
         bool hasCollarJoint, Vector3 trackedCollarPos, Vector3 trackedUpperPos, Vector3 trackedElbowPos, Vector3 trackedWristPos,
-        Quaternion trackedWristWorldRot, Vector3 wristEulerOffset)
+        Quaternion trackedWristWorldRot, Quaternion handAlignmentOffset, Vector3 wristEulerOffset)
     {
         float blend = armRotationSmoothing > 0.001f
             ? 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, armRotationSmoothing))
@@ -528,7 +591,7 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
 
         if (hand != null)
         {
-            Quaternion targetHandWorld = trackedWristWorldRot * Quaternion.Euler(wristEulerOffset);
+            Quaternion targetHandWorld = trackedWristWorldRot * handAlignmentOffset * Quaternion.Euler(wristEulerOffset);
             hand.rotation = Quaternion.Slerp(hand.rotation, targetHandWorld, blend);
         }
     }
