@@ -8,6 +8,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -9103951826968101391, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -48,9 +52,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5600012959603914059, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: -3998865564498920701, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Enabled
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3561843985379456724, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -1926636164213489525, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Enabled
@@ -74,7 +86,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3023098427412561093, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3023098427412561093, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3969990204876850308, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4169797388621371411, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       propertyPath: m_Enabled
@@ -150,16 +170,29 @@ MonoBehaviour:
   trackingSpace: {fileID: 0}
   xrCamera: {fileID: 0}
   rigController: {fileID: 5072314868513201227}
+  enableControllerIkFallback: 1
+  activeTrackingSource: Initializing
   hideNonArmMeshes: 1
   visibleMeshKeywords:
   - _Arms
   - _Hands
+  - _Skin
   followCameraXZAndYaw: 1
+  autoDetectHeadHeight: 1
+  eyePositionFineTuneMeters: {x: 0, y: 0.04, z: -0.06}
   headToRootOffset: {x: 0, y: -1.62, z: -0.08}
   collarWeight: 0.45
   armRotationSmoothing: 0
+  wristPitchAwayFromThumb: 25
   leftWristEulerOffset: {x: 0, y: 0, z: 0}
   rightWristEulerOffset: {x: 0, y: 0, z: 0}
+  enableFingerCurling: 1
+  touchedCurlAmount: 0.25
+  fingerCurlSpeed: 14
+  fingerCurlAnglesDeg: {x: 65, y: 85, z: 65}
+  thumbCurlAnglesDeg: {x: 30, y: 40, z: 45}
+  leftFingerCurlAxis: {x: 0, y: 0, z: -1}
+  rightFingerCurlAxis: {x: 0, y: 0, z: 1}
   drawTrackedJointGizmos: 1
 --- !u!95 &8829018063173235060 stripped
 Animator:
