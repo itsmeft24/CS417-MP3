@@ -116,6 +116,14 @@ public static class SukunaXRSetup
         driver.headToRootOffset = new Vector3(0f, -1.62f * worldScale, -0.08f * worldScale);
         EditorUtility.SetDirty(driver);
 
+        // 6. Wire SukunaGestureRecognizer (Domain Expansion / Dismantle / Fist + Elbow World Space Canvas)
+        var gesture = sceneSukuna.GetComponent<SukunaGestureRecognizer>();
+        if (gesture == null)
+            gesture = sceneSukuna.AddComponent<SukunaGestureRecognizer>();
+        gesture.bodyDriver = driver;
+        gesture.xrCamera = camGo.transform;
+        EditorUtility.SetDirty(gesture);
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         AssetDatabase.SaveAssets();
 
@@ -198,6 +206,11 @@ public static class SukunaXRSetup
             driver.hideNonArmMeshes = true;
             driver.visibleMeshKeywords = new[] { "_Arms", "_Hands", "_Skin" };
             driver.ApplyMeshVisibility();
+
+            var gesture = root.GetComponent<SukunaGestureRecognizer>();
+            if (gesture == null)
+                gesture = root.AddComponent<SukunaGestureRecognizer>();
+            gesture.bodyDriver = driver;
 
             foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
