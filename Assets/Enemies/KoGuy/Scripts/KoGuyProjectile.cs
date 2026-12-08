@@ -11,13 +11,15 @@ public class KoGuyProjectile : MonoBehaviour
     private float _hitRadius;
     private float _lifetime;
     private float _elapsed;
+    private float _damage = 5f;
 
-    public void Initialize(Vector3 direction, float speed, Transform sukunaTarget, float hitRadius, float maxLifetime = 6f)
+    public void Initialize(Vector3 direction, float speed, Transform sukunaTarget, float hitRadius, float maxLifetime = 6f, float damage = 5f)
     {
         _velocity = direction.normalized * speed;
         _sukunaTarget = sukunaTarget;
         _hitRadius = hitRadius;
         _lifetime = maxLifetime;
+        _damage = damage;
         _elapsed = 0f;
     }
 
@@ -39,7 +41,7 @@ public class KoGuyProjectile : MonoBehaviour
             Vector3 targetPos = _sukunaTarget.position;
             if ((transform.position - targetPos).sqrMagnitude <= _hitRadius * _hitRadius)
             {
-                Destroy(gameObject);
+                ApplyDamageAndDespawn();
                 return;
             }
         }
@@ -48,7 +50,7 @@ public class KoGuyProjectile : MonoBehaviour
         {
             if ((transform.position - Camera.main.transform.position).sqrMagnitude <= _hitRadius * _hitRadius)
             {
-                Destroy(gameObject);
+                ApplyDamageAndDespawn();
                 return;
             }
         }
@@ -58,6 +60,13 @@ public class KoGuyProjectile : MonoBehaviour
     {
         if (other == null) return;
         if (other.transform.root.name.IndexOf("Sukuna", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            Destroy(gameObject);
+            ApplyDamageAndDespawn();
+    }
+
+    private void ApplyDamageAndDespawn()
+    {
+        if (SukunaStats.Instance != null)
+            SukunaStats.Instance.TakeDamage(_damage);
+        Destroy(gameObject);
     }
 }

@@ -15,9 +15,13 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     [Header("References")]
     public SukunaGestureRecognizer gestureRecognizer;
+    public SukunaStats sukunaStats;
     public Transform xrCamera;
     [Tooltip("Optional prefab containing DismantleSlashProjectile (e.g. with future particle effects attached). If null, a clean runtime projectile is spawned.")]
     public DismantleSlashProjectile projectilePrefab;
+
+    [Header("Cursed Energy Cost")]
+    public float dismantleCeCost = 5f;
 
     [Header("Slash Recording")]
     [Tooltip("Duration (seconds) to record index fingertip samples after a Dismantle wrist flick.")]
@@ -65,6 +69,8 @@ public class SukunaDismantleLauncher : MonoBehaviour
     {
         if (gestureRecognizer == null)
             gestureRecognizer = GetComponent<SukunaGestureRecognizer>();
+        if (sukunaStats == null)
+            sukunaStats = GetComponent<SukunaStats>();
 
         if (xrCamera == null)
             xrCamera = gestureRecognizer != null && gestureRecognizer.xrCamera != null
@@ -213,6 +219,11 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     private void SolveAndLaunchSlash(ref SlashRecorder rec)
     {
+        // Expend Cursed Energy (-5 CE per Dismantle); abort if insufficient CE
+        SukunaStats stats = sukunaStats != null ? sukunaStats : SukunaStats.Instance;
+        if (stats != null && !stats.TrySpendCursedEnergy(dismantleCeCost))
+            return;
+
         // 1. Solve total-least-squares (PCA) straight line in 2D screen space
         Vector2 lineDir2D = SolveBestFitLine2D(rec.ScreenSamples, rec.SampleCount, rec.FallbackDirection);
 
