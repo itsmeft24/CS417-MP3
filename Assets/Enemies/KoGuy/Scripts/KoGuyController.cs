@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Controls a Ko-Guy enemy:
+///  - Grazes slowly around its patrol area in Shibuya Crossing.
+///  - Fires tiny green cube projectiles forward that despawn on contact with Sukuna.
+///  - Supports exact Dismantle mesh slicing along the slash cut plane, including
+///    multi-slash slicing within a tiny time window before exploding into falling
+///    debris that lands on the ground and despawns after 1 second.
+/// </summary>
+public class KoGuyController : MonoBehaviour
+{
+    // Global zero-allocation registry for DismantleSlashProjectile hit detection
+    public static readonly List<KoGuyController> ActiveEnemies = new List<KoGuyController>(8);
+
+    [Header("Grazing / Patrol (Real-World Meters, Auto-Scaled)")]
+    public float grazeSpeedMetersPerSec = 1.4f;
+    public float turnSpeedDegPerSec = 90f;
+    public float grazeRadiusMeters = 12f;
+    public float minIdleTime = 0.8f;
+    public float maxIdleTime = 2.2f;
+
+    [Header("Green Cube Projectile")]
+    public Material projectileMaterial;
+    public float fireIntervalSeconds = 2.4f;
+    public float projectileSpeedMetersPerSec = 10f;
+    public float projectileSizeMeters = 0.22f;
+    public float sukunaHitRadiusMeters = 0.85f;
+
+    [Header("Dismantle Slicing & Explosion")]
+    public Material cutInteriorMaterial;
+    [Tooltip("Hit radius around Ko-Guy's center for Dismantle slash intersection (meters).")]
+    public float hitRadiusMeters = 1.15f;
+    [Tooltip("Tiny time window (seconds) after the 1st slash during which a 2nd slash can slice him again before exploding.")]
+    public float multiSliceWindowSeconds = 0.16f;
+    [Tooltip("Outward explosion speed of sliced parts (meters/sec).")]
+    public float explosionSpeedMetersPerSec = 5.5f;
+    [Tooltip("Seconds after landing on the ground before sliced parts despawn.")]
+    public float despawnAfterLandSeconds = 1.0f;
+
+    public event Action<KoGuyController> OnKilled;
+
+    private Vector3 _homeCenter;
+    private Vector3 _grazeTarget;
+    private float _idleTimer;
+    private float _fireTimer;
+    private float _worldScale = 100f;
+    private float _groundY;
+    private Transform _sukunaTransform;
+
+    // Multi-slice state
+    private bool _isDying;
+    private float _sliceWindowTimer;
+    private readonly List<int> _processedSlashIds = new List<int>(4);
+    private readonly List<GameObject> _currentPieces = new List<GameObject>(12);
+    private readonly List<Vector3> _pieceCutNormals = new List<Vector3>(12);
+    private Vector3 _lastCutCenter;
+
+    public bool CanBeSliced => !_isDying || _sliceWindowTimer > 0f;
+    public float WorldHitRadius => hitRadiusMeters * _worldScale;
+    public Vector3 WorldCenter => transform.position + Vector3.up * (0.95f * _worldScale);
+
+    private void OnEnable()
+    {
+        if (!ActiveEnemies.Contains(this))
+            ActiveEnemies.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        ActiveEnemies.Remove(this);
+    }
+
+    private void Start()
+    {
+        _homeCenter = transform.position;
+        _groundY = transform.position.y;
+        DetectWorldScale();
+
+        GameObject sukuna = GameObject.Find("Sukuna");
+        if (sukuna != null)
+            _sukunaTransform = sukuna.transform;
+
+        _fireTimer = UnityEngine.Random.Range(0.8f, fireIntervalSeconds);
+        PickNewGrazeTarget();
+    }
+
+    public void ConfigureSpawnArea(Vector3 center, float groundY, float worldScale, Transform sukuna)
+    {
+        _homeCenter = center;
+        _groundY = groundY;
+        _worldScale = worldScale;
+        _sukunaTransform = sukuna;
+        PickNewGrazeTarget();
+    }
+
+    private void DetectWorldScale()
+    {
+        // Infer scale from BodyCube height (~110 units at 100x Shibuya scale)
+        MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>();
+        if (renderers.Length > 0)
+        {
+            Bounds b = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+                b.Encapsulate(renderers[i].bounds);
+            if (b.size.y > 20f)
+                _worldScale = 100f;
+            else
+                _worldScale = 1f;
+        }
+    }
+
+    private void Update()
+    {
+        float dt = Time.deltaTime;
+
+        if (_isDying)
+        {
+            _sliceWindowTimer -= dt;
+            if (_sliceWindowTimer <= 0f)
+                ExplodeAllPiecesAndDestroyRoot();
+            return;
+        }
+
+        UpdateGrazing(dt);
+        UpdateShooting(dt);
+    }
+
+    private void UpdateGrazing(float dt)
+    {
+        if (_idleTimer > 0f)
+        {
+            _idleTimer -= dt;
+            return;
+        }
+
+        Vector3 toTarget = _grazeTarget - transform.position;
+        toTarget.y = 0f;
+        float dist = toTarget.magnitude;
+
+        if (dist < 0.6f * _worldScale)
+        {
+            _idleTimer = UnityEngine.Random.Range(minIdleTime, maxIdleTime);
+            PickNewGrazeTarget();
+            return;
+        }
+
+        Vector3 moveDir = toTarget / dist;
+        Quaternion desiredRot = Quaternion.LookRotation(moveDir, Vector3.up);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, turnSpeedDegPerSec * dt);
+
+        float step = grazeSpeedMetersPerSec * _worldScale * dt;
+        transform.position += transform.forward * Mathf.Min(step, dist);
+        Vector3 pos = transform.position;
+        pos.y = _groundY;
+        transform.position = pos;
+    }
+
+    private void PickNewGrazeTarget()
+    {
+        Vector2 rand = UnityEngine.Random.insideUnitCircle * (grazeRadiusMeters * _worldScale);
+        _grazeTarget = new Vector3(_homeCenter.x + rand.x, _groundY, _homeCenter.z + rand.y);
+    }
+
+    private void UpdateShooting(float dt)
+    {
+        _fireTimer -= dt;
+        if (_fireTimer > 0f)
+            return;
+
+        _fireTimer = fireIntervalSeconds;
+        FireGreenCubeProjectile();
+    }
+
+    private void FireGreenCubeProjectile()
+    {
+        GameObject projGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        projGo.name = "KoGuy_GreenCubeProjectile";
+
+        float size = projectileSizeMeters * _worldScale;
+        projGo.transform.localScale = Vector3.one * size;
+        projGo.transform.position = transform.position + Vector3.up * (1.45f * _worldScale) + transform.forward * (0.65f * _worldScale);
+        projGo.transform.rotation = transform.rotation;
+
+        Collider col = projGo.GetComponent<Collider>();
+        if (col != null) col.isTrigger = true;
+
+        MeshRenderer mr = projGo.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            if (projectileMaterial != null)
+            {
+                mr.sharedMaterial = projectileMaterial;
+            }
+            else
+            {
+                Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                Material m = new Material(s);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.15f, 0.95f, 0.25f, 1f));
+                if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.15f, 0.95f, 0.25f, 1f));
+                mr.material = m;
+            }
+        }
+
+        KoGuyProjectile proj = projGo.AddComponent<KoGuyProjectile>();
+        proj.Initialize(
+            transform.forward,
+            projectileSpeedMetersPerSec * _worldScale,
+            _sukunaTransform,
+            sukunaHitRadiusMeters * _worldScale,
+            8f
+        );
+    }
+
+    /// <summary>
+    /// Slices Ko-Guy (or his already-sliced pieces during the multi-slice window) along the exact Dismantle cut plane.
+    /// </summary>
+    public bool TryApplyDismantleSlice(int slashId, Vector3 cutPoint, Vector3 cutNormal)
+    {
+        if (!CanBeSliced || _processedSlashIds.Contains(slashId))
+            return false;
+
+        _processedSlashIds.Add(slashId);
+        Plane worldPlane = new Plane(cutNormal.normalized, cutPoint);
+        _lastCutCenter = cutPoint;
+
+        if (!_isDying)
+        {
+            // First slash: detach child mesh cubes into sliceable working pieces and start tiny multi-slice window
+            _isDying = true;
+            _sliceWindowTimer = multiSliceWindowSeconds;
+            OnKilled?.Invoke(this);
+
+            MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
+            foreach (MeshFilter mf in childFilters)
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                _currentPieces.Add(mf.gameObject);
+                _pieceCutNormals.Add(Vector3.zero);
+            }
+        }
+
+        // Slice every current piece that intersects the cut plane
+        var nextPieces = new List<GameObject>(_currentPieces.Count * 2);
+        var nextNormals = new List<Vector3>(_currentPieces.Count * 2);
+
+        for (int i = 0; i < _currentPieces.Count; i++)
+        {
+            GameObject piece = _currentPieces[i];
+            Vector3 prevNorm = _pieceCutNormals[i];
+            if (piece == null) continue;
+
+            MeshFilter mf = piece.GetComponent<MeshFilter>();
+            MeshRenderer mr = piece.GetComponent<MeshRenderer>();
+            if (mf == null || mf.sharedMesh == null || mr == null)
+            {
+                nextPieces.Add(piece);
+                nextNormals.Add(prevNorm);
+                continue;
+            }
+
+            MeshSlicer.SliceResult sliced = MeshSlicer.Slice(mf.sharedMesh, piece.transform, worldPlane);
+            if (!sliced.WasSliced)
+            {
+                // Piece lies completely on one side of the cut plane — keep it intact and nudge away from plane
+                float side = worldPlane.GetDistanceToPoint(mr.bounds.center) >= 0f ? 1f : -1f;
+                nextPieces.Add(piece);
+                nextNormals.Add((prevNorm + worldPlane.normal * side).normalized);
+                continue;
+            }
+
+            Material baseMat = mr.sharedMaterial;
+            Material capMat = cutInteriorMaterial != null ? cutInteriorMaterial : baseMat;
+
+            GameObject posGo = CreateSlicedPieceObject(piece, sliced.PositiveMesh, baseMat, capMat, "_Pos");
+            GameObject negGo = CreateSlicedPieceObject(piece, sliced.NegativeMesh, baseMat, capMat, "_Neg");
+
+            // Slight visual seam separation along the cut plane so the slice reads immediately
+            float seam = 0.025f * _worldScale;
+            posGo.transform.position += worldPlane.normal * seam;
+            negGo.transform.position -= worldPlane.normal * seam;
+
+            nextPieces.Add(posGo);
+            nextNormals.Add((prevNorm + worldPlane.normal).normalized);
+
+            nextPieces.Add(negGo);
+            nextNormals.Add((prevNorm - worldPlane.normal).normalized);
+
+            Destroy(piece);
+        }
+
+        _currentPieces.Clear();
+        _pieceCutNormals.Clear();
+        _currentPieces.AddRange(nextPieces);
+        _pieceCutNormals.AddRange(nextNormals);
+        return true;
+    }
+
+    private GameObject CreateSlicedPieceObject(GameObject original, Mesh mesh, Material baseMat, Material capMat, string suffix)
+    {
+        GameObject go = new GameObject(original.name + suffix);
+        go.transform.position = original.transform.position;
+        go.transform.rotation = original.transform.rotation;
+        go.transform.localScale = original.transform.lossyScale;
+
+        MeshFilter mf = go.AddComponent<MeshFilter>();
+        mf.sharedMesh = mesh;
+
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        if (mesh.subMeshCount > 1)
+            mr.sharedMaterials = new[] { baseMat, capMat };
+        else
+            mr.sharedMaterial = baseMat;
+
+        return go;
+    }
+
+    private void ExplodeAllPiecesAndDestroyRoot()
+    {
+        ActiveEnemies.Remove(this);
+
+        for (int i = 0; i < _currentPieces.Count; i++)
+        {
+            GameObject piece = _currentPieces[i];
+            if (piece == null) continue;
+
+            piece.transform.SetParent(null, true);
+
+            Vector3 dir = _pieceCutNormals[i];
+            if (dir.sqrMagnitude < 0.01f)
+                dir = (piece.transform.position - _lastCutCenter).normalized;
+            if (dir.sqrMagnitude < 0.01f)
+                dir = UnityEngine.Random.onUnitSphere;
+
+            // Outward burst + upward pop + slight random scatter
+            Vector3 velocity = (dir + Vector3.up * 0.65f + UnityEngine.Random.insideUnitSphere * 0.35f).normalized
+                               * (explosionSpeedMetersPerSec * _worldScale);
+            Vector3 angVel = UnityEngine.Random.insideUnitSphere * 260f;
+
+            KoGuyDebrisPiece debris = piece.AddComponent<KoGuyDebrisPiece>();
+            debris.PrepareForExplosion(_groundY, _worldScale, despawnAfterLandSeconds);
+            debris.Launch(velocity, angVel);
+        }
+
+        _currentPieces.Clear();
+        Destroy(gameObject);
+    }
+}
