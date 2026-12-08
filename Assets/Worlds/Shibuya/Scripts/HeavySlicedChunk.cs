@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -5,9 +6,12 @@ using UnityEngine;
 ///  1. Brief tension pause as the cut seam slowly opens under sheer weight.
 ///  2. Heavy, deliberate shearing slide & slow low-RPM topple under gravity.
 ///  3. Heavy thud impact on the ground (no bouncy cartoon pop) — settles and stays permanently.
+/// Also supports external Limitless forces (Blue attraction / Red repulsion).
 /// </summary>
 public class HeavySlicedChunk : MonoBehaviour
 {
+    public static readonly List<HeavySlicedChunk> ActiveChunks = new List<HeavySlicedChunk>(64);
+
     private Vector3 _slideDir;
     private Vector3 _velocity;
     private Vector3 _tiltAxis;
@@ -20,9 +24,70 @@ public class HeavySlicedChunk : MonoBehaviour
     private float _elapsed;
     private bool _launched;
     private bool _landed;
+    private bool _receivedForceThisFrame;
     private MeshRenderer _mr;
 
     public bool HasLanded => _landed;
+    public Vector3 WorldCenter => _mr != null ? _mr.bounds.center : transform.position;
+    public float WorldRadius => _mr != null ? _mr.bounds.extents.magnitude : (0.5f * Mathf.Max(1f, _worldScale));
+
+    private void OnEnable()
+    {
+        if (_mr == null) _mr = GetComponent<MeshRenderer>();
+        if (!ActiveChunks.Contains(this))
+            ActiveChunks.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        ActiveChunks.Remove(this);
+    }
+
+    /// <summary>
+    /// Pulls this debris chunk toward the outer shell of a Limitless Blue orb so it hovers/clusters
+    /// around the outside without obscuring the orb itself.
+    /// </summary>
+    public void PullTowardOrbShell(Vector3 orbCenter, float shellRadius, float pullAccel, float dampRate, float dt)
+    {
+        if (!_launched || dt <= 0.00001f)
+            return;
+
+        _landed = false;
+        _tensionTimer = 0f;
+        _receivedForceThisFrame = true;
+
+        Vector3 offset = WorldCenter - orbCenter;
+        float dist = offset.magnitude;
+        Vector3 radialDir = dist > 0.001f ? (offset / dist) : Vector3.up;
+
+        float radialError = dist - shellRadius;
+        float radialFactor = Mathf.Clamp(radialError / Mathf.Max(0.4f * _worldScale, shellRadius * 0.6f), -2.5f, 1.5f);
+        Vector3 accel = -radialDir * (pullAccel * radialFactor);
+
+        // Subtle swirl around the orb
+        Vector3 tangent = Vector3.Cross(Vector3.up, radialDir);
+        if (tangent.sqrMagnitude < 0.01f)
+            tangent = Vector3.Cross(Vector3.right, radialDir);
+        tangent.Normalize();
+        accel += tangent * (pullAccel * 0.10f);
+
+        _velocity += accel * dt;
+        _velocity *= Mathf.Exp(-dampRate * dt);
+    }
+
+    /// <summary>
+    /// Applies a repulsive or external acceleration (e.g. Limitless Red) to this debris chunk.
+    /// </summary>
+    public void ApplyExternalAcceleration(Vector3 accel, float dt)
+    {
+        if (!_launched || dt <= 0.00001f)
+            return;
+
+        _landed = false;
+        _tensionTimer = 0f;
+        _receivedForceThisFrame = true;
+        _velocity += accel * dt;
+    }
 
     public void InitializeHeavyFall(
         Vector3 cutNormal,
@@ -81,10 +146,15 @@ public class HeavySlicedChunk : MonoBehaviour
         }
 
         // Phase 2: Heavy accelerating shear & fall with slow weighty topple
-        _velocity.y -= _gravity * dt;
-        // Slight horizontal air/friction drag so it drops heavily rather than flying far
-        _velocity.x *= (1f - 0.15f * dt);
-        _velocity.z *= (1f - 0.15f * dt);
+        if (!_receivedForceThisFrame)
+        {
+            _velocity.y -= _gravity * dt;
+            // Slight horizontal air/friction drag so it drops heavily rather than flying far
+            _velocity.x *= (1f - 0.15f * dt);
+            _velocity.z *= (1f - 0.15f * dt);
+        }
+        bool wasForced = _receivedForceThisFrame;
+        _receivedForceThisFrame = false;
 
         transform.position += _velocity * dt;
 
@@ -101,6 +171,8 @@ public class HeavySlicedChunk : MonoBehaviour
             // Snap cleanly onto the ground with ZERO bouncy pop — massive heavy settle
             float penetration = _groundY - lowestY;
             transform.position += Vector3.up * penetration;
+            if (wasForced && _velocity.y > 0f)
+                return;
             _velocity = Vector3.zero;
             _angularSpeedDeg = 0f;
             _landed = true;

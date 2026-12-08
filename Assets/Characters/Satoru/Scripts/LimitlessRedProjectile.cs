@@ -1,0 +1,226 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Satoru Gojo's Cursed Technique Reversal: Red.
+/// Travels forward at constant high speed until far away from the player:
+///  - Continuously pushes nearby alive Ko-Guys and building debris radially away, while moving fast
+///    enough that a dead-on shot cannot be outpaced by repulsion.
+///  - Direct contact with an alive Ko-Guy immediately explodes him.
+///  - Colliding with static objects (buildings, walls, props) punches a clean cylindrical hole
+///    straight through the mesh without creating any debris.
+/// </summary>
+public class LimitlessRedProjectile : MonoBehaviour
+{
+    private Vector3 _travelDirection;
+    private float _speed;
+    private float _orbRadius;
+    private float _holeRadius;
+    private float _repulsionRadius;
+    private float _repulsionAcceleration;
+    private float _maxDistance;
+    private float _distanceTraveled;
+    private bool _initialized;
+
+    private readonly HashSet<int> _carvedMeshIds = new HashSet<int>();
+    private readonly RaycastHit[] _hitBuffer = new RaycastHit[32];
+
+    public void Initialize(
+        Vector3 startPosition,
+        Vector3 travelDirection,
+        float speed,
+        float orbRadius,
+        float holeRadius,
+        float repulsionRadius,
+        float repulsionAcceleration,
+        float maxDistance)
+    {
+        transform.position = startPosition;
+        transform.localScale = Vector3.one * (orbRadius * 2f);
+
+        _travelDirection = travelDirection.normalized;
+        _speed = speed;
+        _orbRadius = orbRadius;
+        _holeRadius = holeRadius;
+        _repulsionRadius = repulsionRadius;
+        _repulsionAcceleration = repulsionAcceleration;
+        _maxDistance = maxDistance;
+        _distanceTraveled = 0f;
+        _initialized = true;
+    }
+
+    private void Update()
+    {
+        if (!_initialized)
+            return;
+
+        float dt = Time.deltaTime;
+        if (dt <= 0.00001f)
+            return;
+
+        Vector3 prevPos = transform.position;
+        float step = _speed * dt;
+        Vector3 nextPos = prevPos + _travelDirection * step;
+        transform.position = nextPos;
+        _distanceTraveled += step;
+
+        // 1. Check direct Ko-Guy contact FIRST (so dead-on targets explode immediately)
+        CheckKoGuyDirectHits(prevPos, step);
+
+        // 2. Apply repulsive blast to nearby alive Ko-Guys and building debris
+        ApplyRepulsion(dt);
+
+        // 3. Punch clean debris-free holes through any static objects/buildings in our path
+        CheckStaticObjectHoleCarving(prevPos, step);
+
+        if (_distanceTraveled >= _maxDistance)
+            Destroy(gameObject);
+    }
+
+    private void CheckKoGuyDirectHits(Vector3 prevPos, float step)
+    {
+        var enemies = KoGuyController.ActiveEnemies;
+        for (int i = enemies.Count - 1; i >= 0; i--)
+        {
+            KoGuyController enemy = enemies[i];
+            if (enemy == null || !enemy.IsAlive)
+                continue;
+
+            float contactR = _orbRadius + enemy.WorldHitRadius;
+            Vector3 toEnemy = enemy.WorldCenter - prevPos;
+            float proj = Mathf.Clamp(Vector3.Dot(toEnemy, _travelDirection), 0f, step);
+            Vector3 closest = prevPos + _travelDirection * proj;
+
+            if ((enemy.WorldCenter - closest).sqrMagnitude <= contactR * contactR)
+                enemy.ExplodeFromRedImpact(closest);
+        }
+    }
+
+    private void ApplyRepulsion(float dt)
+    {
+        Vector3 center = transform.position;
+        float rSq = _repulsionRadius * _repulsionRadius;
+
+        // 1. Push alive Ko-Guys away radially
+        var enemies = KoGuyController.ActiveEnemies;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            KoGuyController enemy = enemies[i];
+            if (enemy == null || !enemy.IsAlive)
+                continue;
+
+            Vector3 delta = enemy.WorldCenter - center;
+            float distSq = delta.sqrMagnitude;
+            if (distSq > rSq || distSq < 1e-6f)
+                continue;
+
+            float dist = Mathf.Sqrt(distSq);
+            float falloff = 1f - (dist / _repulsionRadius);
+            Vector3 dir = delta / dist;
+            // Slight upward lift so pushed enemies get visibly blasted off the ground
+            Vector3 accel = (dir + Vector3.up * 0.25f).normalized * (_repulsionAcceleration * (0.35f + 0.65f * falloff));
+            enemy.ApplyExternalAcceleration(accel, dt);
+        }
+
+        // 2. Push building debris chunks away radially
+        var chunks = HeavySlicedChunk.ActiveChunks;
+        for (int i = 0; i < chunks.Count; i++)
+        {
+            HeavySlicedChunk chunk = chunks[i];
+            if (chunk == null)
+                continue;
+
+            Vector3 delta = chunk.WorldCenter - center;
+            float distSq = delta.sqrMagnitude;
+            if (distSq > rSq || distSq < 1e-6f)
+                continue;
+
+            float dist = Mathf.Sqrt(distSq);
+            float falloff = 1f - (dist / _repulsionRadius);
+            Vector3 dir = delta / dist;
+            Vector3 accel = (dir + Vector3.up * 0.30f).normalized * (_repulsionAcceleration * (0.35f + 0.65f * falloff));
+            chunk.ApplyExternalAcceleration(accel, dt);
+        }
+    }
+
+    private void CheckStaticObjectHoleCarving(Vector3 prevPos, float step)
+    {
+        // A. Physics SphereCast catches buildings, walls, lamp posts, street lights, and props with colliders
+        int hitCount = Physics.SphereCastNonAlloc(prevPos, _holeRadius, _travelDirection, _hitBuffer, step, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider col = _hitBuffer[i].collider;
+            if (col == null)
+                continue;
+
+            TryCarveObject(col.gameObject, prevPos);
+        }
+
+        // B. Also check registered ShibuyaSliceableBuildings directly in case a building's collider was modified
+        var buildings = ShibuyaSliceableBuilding.ActiveBuildings;
+        for (int i = buildings.Count - 1; i >= 0; i--)
+        {
+            ShibuyaSliceableBuilding bldg = buildings[i];
+            if (bldg == null)
+                continue;
+
+            Bounds b = bldg.WorldBounds;
+            Vector3 toCenter = b.center - prevPos;
+            float extAlong = Mathf.Abs(_travelDirection.x) * b.extents.x
+                           + Mathf.Abs(_travelDirection.y) * b.extents.y
+                           + Mathf.Abs(_travelDirection.z) * b.extents.z;
+
+            float along = Vector3.Dot(toCenter, _travelDirection);
+            if (along < -extAlong - _holeRadius || along > step + extAlong + _holeRadius)
+                continue;
+
+            Vector3 closest = prevPos + _travelDirection * Mathf.Clamp(along, 0f, step);
+            Vector3 clampedOnBounds = b.ClosestPoint(closest);
+            if ((clampedOnBounds - closest).sqrMagnitude <= _holeRadius * _holeRadius)
+                TryCarveObject(bldg.gameObject, prevPos);
+        }
+    }
+
+    private void TryCarveObject(GameObject target, Vector3 rayOrigin)
+    {
+        if (target == null)
+            return;
+
+        int id = target.GetInstanceID();
+        if (_carvedMeshIds.Contains(id))
+            return;
+
+        // Never carve players, enemies, or debris chunks (Red pushes debris, carves static objects)
+        if (target.GetComponentInParent<PlayerBodyTrackingDriver>() != null ||
+            target.GetComponentInParent<KoGuyController>() != null ||
+            target.GetComponent<HeavySlicedChunk>() != null ||
+            target.GetComponent<KoGuyDebrisPiece>() != null)
+        {
+            return;
+        }
+
+        MeshFilter mf = target.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable)
+            return;
+
+        _carvedMeshIds.Add(id);
+
+        MeshHoleCarver.CarveResult carved = MeshHoleCarver.CarveTunnel(
+            mf.sharedMesh,
+            target.transform,
+            rayOrigin,
+            _travelDirection,
+            _holeRadius);
+
+        if (!carved.WasModified)
+            return;
+
+        if (carved.WasCompletelyVaporized)
+        {
+            Destroy(target);
+            return;
+        }
+
+        mf.sharedMesh = carved.CarvedMesh;
+    }
+}

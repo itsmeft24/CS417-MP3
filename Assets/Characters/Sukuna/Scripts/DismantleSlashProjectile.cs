@@ -11,6 +11,9 @@ public class DismantleSlashProjectile : MonoBehaviour
 {
     private static int _nextSlashId = 1;
 
+    /// <summary>Allocates a globally unique slash ID shared across single and grid Dismantle projectiles.</summary>
+    public static int AllocateSlashId() => _nextSlashId++;
+
     private LineRenderer _lineRenderer;
     private int _slashId;
     private Vector3 _travelDirection;

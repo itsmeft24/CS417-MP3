@@ -19,6 +19,8 @@ public class SukunaDismantleLauncher : MonoBehaviour
     public Transform xrCamera;
     [Tooltip("Optional prefab containing DismantleSlashProjectile (e.g. with future particle effects attached). If null, a clean runtime projectile is spawned.")]
     public DismantleSlashProjectile projectilePrefab;
+    [Tooltip("Optional prefab containing DismantleGridProjectile for left-hand 3x3 grid Dismantle. If null, a clean runtime grid projectile is spawned.")]
+    public DismantleGridProjectile gridProjectilePrefab;
 
     [Header("Cursed Energy Cost")]
     public float dismantleCeCost = 5f;
@@ -42,6 +44,12 @@ public class SukunaDismantleLauncher : MonoBehaviour
     public float maxDistanceMeters = 140f;
     [Tooltip("HDR glowing red color for the slash line (values > 1 trigger URP Bloom).")]
     [ColorUsage(true, true)] public Color slashColor = new Color(4.5f, 0.12f, 0.12f, 1f);
+
+    [Header("Left-Hand 3x3 Grid Dismantle Tuning (Real-World Meters)")]
+    [Tooltip("Initial side length of the 3x3 grid at spawn (meters).")]
+    public float gridInitialSizeMeters = 1.8f;
+    [Tooltip("Linear side-length growth rate of the 3x3 grid as it travels outward (meters/sec).")]
+    public float gridSizeGrowthMetersPerSec = 22f;
 
     private Transform _lIndexTip;
     private Transform _rIndexTip;
@@ -183,11 +191,11 @@ public class SukunaDismantleLauncher : MonoBehaviour
         if (xrCamera == null)
             return;
 
-        UpdateRecorder(ref _leftRecorder, _lIndexTip);
-        UpdateRecorder(ref _rightRecorder, _rIndexTip);
+        UpdateRecorder(ref _leftRecorder, _lIndexTip, isLeftHand: true);
+        UpdateRecorder(ref _rightRecorder, _rIndexTip, isLeftHand: false);
     }
 
-    private void UpdateRecorder(ref SlashRecorder rec, Transform indexTip)
+    private void UpdateRecorder(ref SlashRecorder rec, Transform indexTip, bool isLeftHand)
     {
         if (!rec.IsRecording)
             return;
@@ -198,7 +206,7 @@ public class SukunaDismantleLauncher : MonoBehaviour
         if (rec.Elapsed >= slashRecordDuration || rec.SampleCount >= MaxSlashSamples)
         {
             rec.IsRecording = false;
-            SolveAndLaunchSlash(ref rec);
+            SolveAndLaunchSlash(ref rec, isLeftHand);
         }
     }
 
@@ -217,7 +225,7 @@ public class SukunaDismantleLauncher : MonoBehaviour
         rec.SampleCount++;
     }
 
-    private void SolveAndLaunchSlash(ref SlashRecorder rec)
+    private void SolveAndLaunchSlash(ref SlashRecorder rec, bool isLeftHand)
     {
         // Expend Cursed Energy (-5 CE per Dismantle); abort if insufficient CE
         SukunaStats stats = sukunaStats != null ? sukunaStats : SukunaStats.Instance;
@@ -235,7 +243,34 @@ public class SukunaDismantleLauncher : MonoBehaviour
         Vector3 slashAxisWS = (camRight * lineDir2D.x + camUp * lineDir2D.y).normalized;
         Vector3 spawnPos = xrCamera.position + travelDir * (spawnForwardOffsetMeters * _worldScale);
 
-        // 3. Spawn & initialize the Dismantle projectile
+        // 3. Left hand fires a 3x3 Dismantle grid; right hand fires a single Dismantle slash
+        if (isLeftHand)
+        {
+            DismantleGridProjectile gridProj;
+            if (gridProjectilePrefab != null)
+            {
+                gridProj = Instantiate(gridProjectilePrefab, spawnPos, Quaternion.identity);
+            }
+            else
+            {
+                GameObject go = new GameObject("Dismantle_Grid3x3");
+                gridProj = go.AddComponent<DismantleGridProjectile>();
+            }
+
+            gridProj.Initialize(
+                spawnPos,
+                travelDir,
+                slashAxisWS,
+                projectileSpeedMetersPerSec * _worldScale,
+                gridInitialSizeMeters * _worldScale,
+                gridSizeGrowthMetersPerSec * _worldScale,
+                lineWidthMeters * _worldScale,
+                maxDistanceMeters * _worldScale,
+                _sharedSlashMaterial
+            );
+            return;
+        }
+
         DismantleSlashProjectile proj;
         if (projectilePrefab != null)
         {

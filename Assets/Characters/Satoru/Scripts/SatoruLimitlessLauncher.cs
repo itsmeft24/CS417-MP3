@@ -1,0 +1,182 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// Listens for SatoruGestureRecognizer's upward wrist flicks and launches:
+///  - Right hand upward flick -> Cursed Technique Lapse: Blue (attractive singularity orb)
+///  - Left hand upward flick  -> Cursed Technique Reversal: Red (high-speed repulsive hole-punching orb)
+/// </summary>
+[DisallowMultipleComponent]
+[DefaultExecutionOrder(60)]
+public class SatoruLimitlessLauncher : MonoBehaviour
+{
+    [Header("References")]
+    public SatoruGestureRecognizer gestureRecognizer;
+    public PlayerStats playerStats;
+    public Transform xrCamera;
+    public GameObject blueOrbPrefab;
+    public GameObject redOrbPrefab;
+
+    [Header("Cursed Energy Costs")]
+    public float blueCeCost = 10f;
+    public float redCeCost = 15f;
+
+    [Header("Spawn Offset (Real-World Meters, Auto-Scaled)")]
+    public float spawnForwardOffsetMeters = 0.95f;
+
+    [Header("Blue Tuning (Real-World Meters)")]
+    public float blueInitialSpeedMetersPerSec = 42f;
+    public float blueDecelerationMetersPerSec2 = 55f;
+    public float blueOrbRadiusMeters = 0.55f;
+    public float blueAttractionRadiusMeters = 24f;
+    public float bluePullAccelerationMetersPerSec2 = 34f;
+    public float blueShellDampRate = 3.2f;
+    public float blueSettledDurationSeconds = 5.0f;
+
+    [Header("Red Tuning (Real-World Meters)")]
+    [Tooltip("High constant speed so repulsive acceleration cannot outpace Red on a dead-on Ko-Guy shot.")]
+    public float redSpeedMetersPerSec = 75f;
+    public float redOrbRadiusMeters = 0.55f;
+    public float redHoleRadiusMeters = 1.65f;
+    public float redRepulsionRadiusMeters = 16f;
+    public float redRepulsionAccelerationMetersPerSec2 = 42f;
+    public float redMaxDistanceMeters = 180f;
+
+    private float _worldScale = 1f;
+
+    private void Awake()
+    {
+        if (gestureRecognizer == null)
+            gestureRecognizer = GetComponent<SatoruGestureRecognizer>();
+        if (playerStats == null)
+            playerStats = GetComponent<PlayerStats>();
+
+        if (xrCamera == null)
+            xrCamera = gestureRecognizer != null && gestureRecognizer.xrCamera != null
+                ? gestureRecognizer.xrCamera
+                : (Camera.main != null ? Camera.main.transform : null);
+
+        DetectWorldScale();
+    }
+
+    private void OnEnable()
+    {
+        if (gestureRecognizer != null)
+        {
+            gestureRecognizer.OnBlueFlick += LaunchBlue;
+            gestureRecognizer.OnRedFlick += LaunchRed;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (gestureRecognizer != null)
+        {
+            gestureRecognizer.OnBlueFlick -= LaunchBlue;
+            gestureRecognizer.OnRedFlick -= LaunchRed;
+        }
+    }
+
+    private void DetectWorldScale()
+    {
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            if (string.Equals(t.name, "head", StringComparison.OrdinalIgnoreCase))
+            {
+                float headHeight = t.position.y - transform.position.y;
+                _worldScale = headHeight > 20f ? (headHeight / 1.56f) : 1f;
+                return;
+            }
+        }
+    }
+
+    private void LaunchBlue()
+    {
+        if (xrCamera == null && gestureRecognizer != null)
+            xrCamera = gestureRecognizer.xrCamera;
+        if (xrCamera == null)
+            return;
+
+        PlayerStats stats = playerStats != null ? playerStats : PlayerStats.Active;
+        if (stats != null && !stats.TrySpendCursedEnergy(blueCeCost))
+            return;
+
+        Vector3 dir = xrCamera.forward.normalized;
+        Vector3 spawnPos = xrCamera.position + dir * (spawnForwardOffsetMeters * _worldScale);
+
+        GameObject go = blueOrbPrefab != null
+            ? Instantiate(blueOrbPrefab, spawnPos, Quaternion.identity)
+            : CreateFallbackOrb("Limitless_Blue", new Color(0.12f, 0.52f, 1.0f, 1f));
+
+        LimitlessBlueProjectile blue = go.GetComponent<LimitlessBlueProjectile>();
+        if (blue == null)
+            blue = go.AddComponent<LimitlessBlueProjectile>();
+
+        blue.Initialize(
+            spawnPos,
+            dir,
+            blueInitialSpeedMetersPerSec * _worldScale,
+            blueDecelerationMetersPerSec2 * _worldScale,
+            blueOrbRadiusMeters * _worldScale,
+            blueAttractionRadiusMeters * _worldScale,
+            bluePullAccelerationMetersPerSec2 * _worldScale,
+            blueShellDampRate,
+            blueSettledDurationSeconds
+        );
+    }
+
+    private void LaunchRed()
+    {
+        if (xrCamera == null && gestureRecognizer != null)
+            xrCamera = gestureRecognizer.xrCamera;
+        if (xrCamera == null)
+            return;
+
+        PlayerStats stats = playerStats != null ? playerStats : PlayerStats.Active;
+        if (stats != null && !stats.TrySpendCursedEnergy(redCeCost))
+            return;
+
+        Vector3 dir = xrCamera.forward.normalized;
+        Vector3 spawnPos = xrCamera.position + dir * (spawnForwardOffsetMeters * _worldScale);
+
+        GameObject go = redOrbPrefab != null
+            ? Instantiate(redOrbPrefab, spawnPos, Quaternion.identity)
+            : CreateFallbackOrb("Limitless_Red", new Color(1.0f, 0.12f, 0.12f, 1f));
+
+        LimitlessRedProjectile red = go.GetComponent<LimitlessRedProjectile>();
+        if (red == null)
+            red = go.AddComponent<LimitlessRedProjectile>();
+
+        red.Initialize(
+            spawnPos,
+            dir,
+            redSpeedMetersPerSec * _worldScale,
+            redOrbRadiusMeters * _worldScale,
+            redHoleRadiusMeters * _worldScale,
+            redRepulsionRadiusMeters * _worldScale,
+            redRepulsionAccelerationMetersPerSec2 * _worldScale,
+            redMaxDistanceMeters * _worldScale
+        );
+    }
+
+    private static GameObject CreateFallbackOrb(string name, Color color)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = name;
+        Collider col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+
+        MeshRenderer mr = go.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            Material m = new Material(s);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+            mr.material = m;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+        return go;
+    }
+}

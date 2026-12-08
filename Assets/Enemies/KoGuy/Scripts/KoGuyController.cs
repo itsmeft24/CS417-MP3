@@ -64,6 +64,12 @@ public class KoGuyController : MonoBehaviour
     private readonly List<Vector3> _pieceCutNormals = new List<Vector3>(12);
     private Vector3 _lastCutCenter;
 
+    // External Limitless force (Blue attraction / Red repulsion) state
+    private Vector3 _externalVelocity;
+    private bool _isUnderExternalForce;
+    private bool _receivedForceThisFrame;
+
+    public bool IsAlive => !_isDying;
     public bool CanBeSliced => !_isDying || _sliceWindowTimer > 0f;
     public float WorldHitRadius => hitRadiusMeters * _worldScale;
     public Vector3 WorldCenter => transform.position + Vector3.up * (0.95f * _worldScale);
@@ -135,8 +141,174 @@ public class KoGuyController : MonoBehaviour
             return;
         }
 
+        if (_isUnderExternalForce)
+        {
+            UpdateExternalMotion(dt);
+            return;
+        }
+
         UpdateGrazing(dt);
         UpdateShooting(dt);
+    }
+
+    /// <summary>
+    /// Pulls an alive Ko-Guy toward the outer shell of a Limitless Blue orb so it clusters
+    /// around the outside of the orb without obscuring the orb itself.
+    /// </summary>
+    public void PullTowardOrbShell(Vector3 orbCenter, float shellRadius, float pullAccel, float dampRate, float dt)
+    {
+        if (!IsAlive || dt <= 0.00001f)
+            return;
+
+        _isUnderExternalForce = true;
+        _receivedForceThisFrame = true;
+
+        Vector3 offset = WorldCenter - orbCenter;
+        float dist = offset.magnitude;
+        Vector3 radialDir = dist > 0.001f ? (offset / dist) : Vector3.up;
+
+        // Signed radial error: positive = outside shell (pull inward), negative = inside shell (push outward)
+        float radialError = dist - shellRadius;
+        float radialFactor = Mathf.Clamp(radialError / Mathf.Max(0.25f * _worldScale, shellRadius * 0.6f), -2.5f, 1.5f);
+        Vector3 accel = -radialDir * (pullAccel * radialFactor);
+
+        // Subtle tangential swirl so captured enemies orbit cleanly outside the sphere
+        Vector3 tangent = Vector3.Cross(Vector3.up, radialDir);
+        if (tangent.sqrMagnitude < 0.01f)
+            tangent = Vector3.Cross(Vector3.right, radialDir);
+        tangent.Normalize();
+        accel += tangent * (pullAccel * 0.12f);
+
+        _externalVelocity += accel * dt;
+        _externalVelocity *= Mathf.Exp(-dampRate * dt);
+    }
+
+    /// <summary>
+    /// Applies a repulsive or external acceleration (e.g. Limitless Red) to an alive Ko-Guy.
+    /// </summary>
+    public void ApplyExternalAcceleration(Vector3 accel, float dt)
+    {
+        if (!IsAlive || dt <= 0.00001f)
+            return;
+
+        _isUnderExternalForce = true;
+        _receivedForceThisFrame = true;
+        _externalVelocity += accel * dt;
+    }
+
+    /// <summary>
+    /// Immediately explodes an alive Ko-Guy on direct contact with Limitless Red.
+    /// </summary>
+    public void ExplodeFromRedImpact(Vector3 impactCenter)
+    {
+        if (_isDying)
+            return;
+
+        _isDying = true;
+        _sliceWindowTimer = 0f;
+        _lastCutCenter = impactCenter;
+        OnKilled?.Invoke(this);
+        AnyKilled?.Invoke(this);
+
+        // Collect original child meshes and cross-slice them into explosive chunks
+        MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
+        foreach (MeshFilter mf in childFilters)
+        {
+            if (mf == null || mf.sharedMesh == null) continue;
+            _currentPieces.Add(mf.gameObject);
+            _pieceCutNormals.Add(Vector3.zero);
+        }
+
+        // Apply 2 quick orthogonal slices through his center so he shatters into visible exploding chunks
+        Vector3 center = WorldCenter;
+        SliceCurrentPiecesByPlane(new Plane(Vector3.up, center));
+        SliceCurrentPiecesByPlane(new Plane(transform.right.sqrMagnitude > 0.01f ? transform.right : Vector3.right, center));
+
+        ExplodeAllPiecesAndDestroyRoot();
+    }
+
+    private void SliceCurrentPiecesByPlane(Plane worldPlane)
+    {
+        var nextPieces = new List<GameObject>(_currentPieces.Count * 2);
+        var nextNormals = new List<Vector3>(_currentPieces.Count * 2);
+
+        for (int i = 0; i < _currentPieces.Count; i++)
+        {
+            GameObject piece = _currentPieces[i];
+            Vector3 prevNorm = _pieceCutNormals[i];
+            if (piece == null) continue;
+
+            MeshFilter mf = piece.GetComponent<MeshFilter>();
+            MeshRenderer mr = piece.GetComponent<MeshRenderer>();
+            if (mf == null || mf.sharedMesh == null || mr == null)
+            {
+                nextPieces.Add(piece);
+                nextNormals.Add(prevNorm);
+                continue;
+            }
+
+            MeshSlicer.SliceResult sliced = MeshSlicer.Slice(mf.sharedMesh, piece.transform, worldPlane);
+            if (!sliced.WasSliced)
+            {
+                float side = worldPlane.GetDistanceToPoint(mr.bounds.center) >= 0f ? 1f : -1f;
+                nextPieces.Add(piece);
+                nextNormals.Add((prevNorm + worldPlane.normal * side).normalized);
+                continue;
+            }
+
+            Material baseMat = mr.sharedMaterial;
+            Material capMat = cutInteriorMaterial != null ? cutInteriorMaterial : baseMat;
+
+            GameObject posGo = CreateSlicedPieceObject(piece, sliced.PositiveMesh, baseMat, capMat, "_Pos");
+            GameObject negGo = CreateSlicedPieceObject(piece, sliced.NegativeMesh, baseMat, capMat, "_Neg");
+
+            nextPieces.Add(posGo);
+            nextNormals.Add((prevNorm + worldPlane.normal).normalized);
+            nextPieces.Add(negGo);
+            nextNormals.Add((prevNorm - worldPlane.normal).normalized);
+
+            Destroy(piece);
+        }
+
+        _currentPieces.Clear();
+        _pieceCutNormals.Clear();
+        _currentPieces.AddRange(nextPieces);
+        _pieceCutNormals.AddRange(nextNormals);
+    }
+
+    private void UpdateExternalMotion(float dt)
+    {
+        if (!_receivedForceThisFrame)
+        {
+            // Gravity pulls airborne Ko-Guy back to the ground once Blue/Red stops acting on it
+            _externalVelocity.y -= 9.81f * _worldScale * dt;
+            _externalVelocity.x *= Mathf.Exp(-1.2f * dt);
+            _externalVelocity.z *= Mathf.Exp(-1.2f * dt);
+        }
+        _receivedForceThisFrame = false;
+
+        transform.position += _externalVelocity * dt;
+
+        // Ground collision
+        if (transform.position.y <= _groundY)
+        {
+            Vector3 p = transform.position;
+            p.y = _groundY;
+            transform.position = p;
+            if (_externalVelocity.y < 0f)
+                _externalVelocity.y = 0f;
+
+            // Friction on ground
+            _externalVelocity.x *= Mathf.Exp(-6f * dt);
+            _externalVelocity.z *= Mathf.Exp(-6f * dt);
+
+            if (_externalVelocity.sqrMagnitude < (0.15f * _worldScale) * (0.15f * _worldScale))
+            {
+                _externalVelocity = Vector3.zero;
+                _isUnderExternalForce = false;
+                PickNewGrazeTarget();
+            }
+        }
     }
 
     private void UpdateGrazing(float dt)
@@ -322,9 +494,17 @@ public class KoGuyController : MonoBehaviour
 
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
         if (mesh.subMeshCount > 1)
-            mr.sharedMaterials = new[] { baseMat, capMat };
+        {
+            Material[] mats = new Material[mesh.subMeshCount];
+            mats[0] = baseMat;
+            for (int m = 1; m < mats.Length; m++)
+                mats[m] = capMat;
+            mr.sharedMaterials = mats;
+        }
         else
+        {
             mr.sharedMaterial = baseMat;
+        }
 
         return go;
     }

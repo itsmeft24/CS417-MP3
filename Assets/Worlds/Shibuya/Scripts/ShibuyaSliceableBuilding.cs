@@ -119,6 +119,134 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Slices this building in-memory along multiple world-space cut planes (e.g. a 3x3 Dismantle grid),
+    /// instantiating only the final diced chunks so every intersecting grid line cuts cleanly without
+    /// spawning/destroying intermediate GameObjects.
+    /// </summary>
+    public bool TryApplyDismantleMultiSlice(int slashId, Vector3[] cutPoints, Vector3[] cutNormals, int planeCount, int maxChunks = 25)
+    {
+        if (remainingSlices <= 0 || planeCount <= 0 || _processedSlashIds.Contains(slashId))
+            return false;
+
+        if (_meshFilter == null || _meshFilter.sharedMesh == null || _meshRenderer == null)
+            return false;
+
+        if (!_meshFilter.sharedMesh.isReadable)
+            return false;
+
+        _processedSlashIds.Add(slashId);
+
+        Mesh originalMesh = _meshFilter.sharedMesh;
+        var workingMeshes = new List<Mesh>(maxChunks) { originalMesh };
+        var workingNormals = new List<Vector3>(maxChunks) { Vector3.zero };
+
+        for (int p = 0; p < planeCount; p++)
+        {
+            Plane worldPlane = new Plane(cutNormals[p].normalized, cutPoints[p]);
+            var nextMeshes = new List<Mesh>(workingMeshes.Count * 2);
+            var nextNormals = new List<Vector3>(workingMeshes.Count * 2);
+
+            for (int i = 0; i < workingMeshes.Count; i++)
+            {
+                Mesh srcMesh = workingMeshes[i];
+                Vector3 accNormal = workingNormals[i];
+
+                // Respect chunk cap so complex skyscrapers stay smooth in VR
+                if (nextMeshes.Count + (workingMeshes.Count - i) >= maxChunks)
+                {
+                    nextMeshes.Add(srcMesh);
+                    nextNormals.Add(accNormal);
+                    continue;
+                }
+
+                // Quick bounds-vs-plane reject in world space before running triangle slicing
+                if (!LocalBoundsCrossPlane(srcMesh.bounds, transform, worldPlane))
+                {
+                    float side = worldPlane.GetDistanceToPoint(transform.TransformPoint(srcMesh.bounds.center)) >= 0f ? 1f : -1f;
+                    nextMeshes.Add(srcMesh);
+                    nextNormals.Add(accNormal + worldPlane.normal * side);
+                    continue;
+                }
+
+                MeshSlicer.SliceResult sliced = MeshSlicer.Slice(srcMesh, transform, worldPlane);
+                if (!sliced.WasSliced)
+                {
+                    float side = worldPlane.GetDistanceToPoint(transform.TransformPoint(srcMesh.bounds.center)) >= 0f ? 1f : -1f;
+                    nextMeshes.Add(srcMesh);
+                    nextNormals.Add(accNormal + worldPlane.normal * side);
+                    continue;
+                }
+
+                nextMeshes.Add(sliced.PositiveMesh);
+                nextNormals.Add(accNormal + worldPlane.normal);
+
+                nextMeshes.Add(sliced.NegativeMesh);
+                nextNormals.Add(accNormal - worldPlane.normal);
+
+                // Clean up intermediate procedural meshes (never destroy the original shared asset mesh)
+                if (srcMesh != originalMesh)
+                    Destroy(srcMesh);
+            }
+
+            workingMeshes = nextMeshes;
+            workingNormals = nextNormals;
+        }
+
+        if (workingMeshes.Count <= 1)
+            return false;
+
+        Material[] origMats = _meshRenderer.sharedMaterials;
+        Material cutMat = GetSharedCutMaterial();
+        float groundTol = 1.5f * worldScale;
+        bool alreadyDetached = GetComponent<HeavySlicedChunk>() != null;
+        int nextSlices = remainingSlices - 1;
+
+        for (int i = 0; i < workingMeshes.Count; i++)
+        {
+            Mesh chunkMesh = workingMeshes[i];
+            if (chunkMesh == null)
+                continue;
+
+            GameObject chunkGo = CreateHalfObject(name + "_GridCut" + i, chunkMesh, origMats, cutMat, out MeshRenderer chunkMr);
+
+            bool isAnchored = !alreadyDetached && (chunkMr.bounds.min.y <= groundY + groundTol);
+            if (!isAnchored)
+            {
+                Vector3 fallNormal = workingNormals[i].sqrMagnitude > 0.001f ? workingNormals[i].normalized : Vector3.up;
+                var chunk = chunkGo.AddComponent<HeavySlicedChunk>();
+                // Slight staggered tension pause per block so the diced skyscraper shears apart dramatically
+                float stagger = 0.16f + (i % 5) * 0.03f;
+                chunk.InitializeHeavyFall(fallNormal, groundY, worldScale, stagger);
+            }
+
+            if (nextSlices > 0)
+                AttachSliceable(chunkGo, nextSlices, slashId);
+        }
+
+        if (!isFragment)
+            OriginalBuildingDestroyed?.Invoke(this);
+
+        ActiveBuildings.Remove(this);
+        Destroy(gameObject);
+        return true;
+    }
+
+    private static bool LocalBoundsCrossPlane(Bounds localBounds, Transform t, Plane worldPlane)
+    {
+        Vector3 c = t.TransformPoint(localBounds.center);
+        Vector3 e = localBounds.extents;
+        Vector3 ax = t.TransformVector(new Vector3(e.x, 0f, 0f));
+        Vector3 ay = t.TransformVector(new Vector3(0f, e.y, 0f));
+        Vector3 az = t.TransformVector(new Vector3(0f, 0f, e.z));
+
+        float r = Mathf.Abs(Vector3.Dot(worldPlane.normal, ax))
+                + Mathf.Abs(Vector3.Dot(worldPlane.normal, ay))
+                + Mathf.Abs(Vector3.Dot(worldPlane.normal, az));
+        float d = Mathf.Abs(worldPlane.GetDistanceToPoint(c));
+        return d < r * 0.98f;
+    }
+
     private GameObject CreateHalfObject(string objName, Mesh mesh, Material[] origMats, Material cutMat, out MeshRenderer mr)
     {
         GameObject go = new GameObject(objName);
