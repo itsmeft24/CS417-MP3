@@ -74,10 +74,8 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     public Vector3 fingerCurlAnglesDeg = new Vector3(65f, 85f, 65f);
     [Tooltip("Max curl angles (degrees) for Thumb A, B, C joints.")]
     public Vector3 thumbCurlAnglesDeg = new Vector3(30f, 40f, 45f);
-    [Tooltip("Local curl rotation axis for Left hand fingers (default +Z curls fingers inward toward palm).")]
-    public Vector3 leftFingerCurlAxis = new Vector3(0f, 0f, 1f);
-    [Tooltip("Local curl rotation axis for Right hand fingers (default -Z curls fingers inward toward palm).")]
-    public Vector3 rightFingerCurlAxis = new Vector3(0f, 0f, -1f);
+    [Tooltip("Flip inward curl direction for the 4 non-thumb fingers if needed.")]
+    public bool invertFingerCurl = false;
 
     [Header("Debug")]
     public bool drawTrackedJointGizmos = true;
@@ -121,8 +119,8 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     private InputAction _leftPosAction, _leftRotAction;
     private InputAction _rightPosAction, _rightRotAction;
 
-    private InputAction _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction;
-    private InputAction _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction;
+    private InputAction _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction, _lThumbPressAction;
+    private InputAction _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction, _rThumbPressAction;
 
     // Last tracked joint positions for Gizmo visualization
     private Vector3 _dbgLShoulder, _dbgLUpper, _dbgLElbow, _dbgLWrist;
@@ -180,12 +178,14 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _lGripAction?.Dispose();
         _lGripPressAction?.Dispose();
         _lThumbTouchAction?.Dispose();
+        _lThumbPressAction?.Dispose();
 
         _rTriggerAction?.Dispose();
         _rTriggerTouchAction?.Dispose();
         _rGripAction?.Dispose();
         _rGripPressAction?.Dispose();
         _rThumbTouchAction?.Dispose();
+        _rThumbPressAction?.Dispose();
     }
 
     private void Start()
@@ -219,8 +219,12 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/thumbstickTouched");
         _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/primaryTouched");
         _lThumbTouchAction.AddBinding("<XRController>{LeftHand}/secondaryTouched");
+        _lThumbPressAction = new InputAction("LThumbPress", InputActionType.Value);
+        _lThumbPressAction.AddBinding("<XRController>{LeftHand}/thumbstickClicked");
+        _lThumbPressAction.AddBinding("<XRController>{LeftHand}/primaryButton");
+        _lThumbPressAction.AddBinding("<XRController>{LeftHand}/secondaryButton");
 
-        // Right finger inputs (Trigger / Grip / Thumb capacitive touch)
+        // Right finger inputs (Trigger / Grip / Thumb capacitive touch & press)
         _rTriggerAction = new InputAction("RTrigger", InputActionType.Value, "<XRController>{RightHand}/trigger");
         _rTriggerTouchAction = new InputAction("RTriggerTouch", InputActionType.Value, "<XRController>{RightHand}/triggerTouched");
         _rGripAction = new InputAction("RGrip", InputActionType.Value, "<XRController>{RightHand}/grip");
@@ -229,6 +233,10 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         _rThumbTouchAction.AddBinding("<XRController>{RightHand}/thumbstickTouched");
         _rThumbTouchAction.AddBinding("<XRController>{RightHand}/primaryTouched");
         _rThumbTouchAction.AddBinding("<XRController>{RightHand}/secondaryTouched");
+        _rThumbPressAction = new InputAction("RThumbPress", InputActionType.Value);
+        _rThumbPressAction.AddBinding("<XRController>{RightHand}/thumbstickClicked");
+        _rThumbPressAction.AddBinding("<XRController>{RightHand}/primaryButton");
+        _rThumbPressAction.AddBinding("<XRController>{RightHand}/secondaryButton");
     }
 
     private void SetActionsEnabled(bool enable)
@@ -236,8 +244,8 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         InputAction[] all =
         {
             _leftPosAction, _leftRotAction, _rightPosAction, _rightRotAction,
-            _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction,
-            _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction
+            _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction, _lThumbPressAction,
+            _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction, _rThumbPressAction
         };
         foreach (InputAction a in all)
         {
@@ -477,6 +485,9 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
     {
         float dt = Time.deltaTime;
         float lerpT = 1f - Mathf.Exp(-fingerCurlSpeed * dt);
+        float sign = invertFingerCurl ? -1f : 1f;
+        Vector3 lAxis = new Vector3(0f, 0f, sign);
+        Vector3 rAxis = new Vector3(0f, 0f, -sign);
 
         // Left Hand
         float lTrig = _lTriggerAction != null ? _lTriggerAction.ReadValue<float>() : 0f;
@@ -484,19 +495,20 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         float lGrip = _lGripAction != null ? _lGripAction.ReadValue<float>() : 0f;
         bool lGripPress = _lGripPressAction != null && _lGripPressAction.ReadValue<float>() > 0.5f;
         bool lThumbTouch = _lThumbTouchAction != null && _lThumbTouchAction.ReadValue<float>() > 0.5f;
+        bool lThumbPress = _lThumbPressAction != null && _lThumbPressAction.ReadValue<float>() > 0.5f;
 
         float lIndexTarget = ComputeButtonCurl(lTrig, lTrigTouch, false);
         float lGripTarget = ComputeButtonCurl(lGrip, lGrip > 0.02f, lGripPress);
-        float lThumbTarget = Mathf.Max(lThumbTouch ? touchedCurlAmount * 1.4f : 0f, lGripTarget * 0.85f);
+        float lThumbTarget = lThumbPress ? 1f : (lThumbTouch ? touchedCurlAmount * 1.4f : 0f);
 
         _lIndexCurl = Mathf.Lerp(_lIndexCurl, lIndexTarget, lerpT);
         _lGripCurl = Mathf.Lerp(_lGripCurl, lGripTarget, lerpT);
         _lThumbCurl = Mathf.Lerp(_lThumbCurl, lThumbTarget, lerpT);
 
-        ApplyFingerChainCurl(_lIndex, _lIndexCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_lMiddleChain, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_lRing, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_lLittle, _lGripCurl, leftFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lIndex, _lIndexCurl, lAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lMiddleChain, _lGripCurl, lAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lRing, _lGripCurl, lAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_lLittle, _lGripCurl, lAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_lThumbChain, _lThumbCurl, new Vector3(0f, -1f, 0f), thumbCurlAnglesDeg);
 
         // Right Hand
@@ -505,19 +517,20 @@ public class SukunaBodyTrackingDriver : MonoBehaviour
         float rGrip = _rGripAction != null ? _rGripAction.ReadValue<float>() : 0f;
         bool rGripPress = _rGripPressAction != null && _rGripPressAction.ReadValue<float>() > 0.5f;
         bool rThumbTouch = _rThumbTouchAction != null && _rThumbTouchAction.ReadValue<float>() > 0.5f;
+        bool rThumbPress = _rThumbPressAction != null && _rThumbPressAction.ReadValue<float>() > 0.5f;
 
         float rIndexTarget = ComputeButtonCurl(rTrig, rTrigTouch, false);
         float rGripTarget = ComputeButtonCurl(rGrip, rGrip > 0.02f, rGripPress);
-        float rThumbTarget = Mathf.Max(rThumbTouch ? touchedCurlAmount * 1.4f : 0f, rGripTarget * 0.85f);
+        float rThumbTarget = rThumbPress ? 1f : (rThumbTouch ? touchedCurlAmount * 1.4f : 0f);
 
         _rIndexCurl = Mathf.Lerp(_rIndexCurl, rIndexTarget, lerpT);
         _rGripCurl = Mathf.Lerp(_rGripCurl, rGripTarget, lerpT);
         _rThumbCurl = Mathf.Lerp(_rThumbCurl, rThumbTarget, lerpT);
 
-        ApplyFingerChainCurl(_rIndex, _rIndexCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_rMiddleChain, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_rRing, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
-        ApplyFingerChainCurl(_rLittle, _rGripCurl, rightFingerCurlAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rIndex, _rIndexCurl, rAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rMiddleChain, _rGripCurl, rAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rRing, _rGripCurl, rAxis, fingerCurlAnglesDeg);
+        ApplyFingerChainCurl(_rLittle, _rGripCurl, rAxis, fingerCurlAnglesDeg);
         ApplyFingerChainCurl(_rThumbChain, _rThumbCurl, new Vector3(0f, 1f, 0f), thumbCurlAnglesDeg);
     }
 
