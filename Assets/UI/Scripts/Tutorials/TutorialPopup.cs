@@ -30,6 +30,10 @@ public class TutorialPopup : MonoBehaviour
     public float objectiveTimeout = 30f;
     public float fadeSeconds = 0.2f;
 
+    [Header("Style")]
+    [Tooltip("Red accent instead of cyan (used for mentor warnings, e.g. 'not enough cursed energy').")]
+    public bool warningStyle;
+
     private const float Width = 560f;
 
     // HUD palette (from SukunaHudController)
@@ -46,6 +50,9 @@ public class TutorialPopup : MonoBehaviour
     private Text _promptText;
 
     private TutorialTopic _topic;
+    private string _customTitle;
+    private static readonly Color WarningRed = new Color(1f, 0.32f, 0.28f, 1f);
+    private static readonly Color WarningTrack = new Color(0.40f, 0.08f, 0.07f, 1f);
     private MentorInfo _mentor;
     private TutorialPage[] _pages;
     private int _pageIndex;
@@ -107,13 +114,26 @@ public class TutorialPopup : MonoBehaviour
 
     public void Show(TutorialTopic topic, MentorInfo mentor, TutorialPage[] pages)
     {
+        _topic = topic;
+        _customTitle = null;
+        ShowPages(mentor, pages);
+    }
+
+    /// <summary>Shows pages under a custom title (e.g. a mentor warning) instead of a tutorial topic.</summary>
+    public void Show(string title, MentorInfo mentor, TutorialPage[] pages)
+    {
+        _customTitle = title;
+        ShowPages(mentor, pages);
+    }
+
+    private void ShowPages(MentorInfo mentor, TutorialPage[] pages)
+    {
         if (pages == null || pages.Length == 0)
         {
             Finished?.Invoke();
             return;
         }
 
-        _topic = topic;
         _mentor = mentor;
         _pages = pages;
         _pageIndex = 0;
@@ -252,8 +272,10 @@ public class TutorialPopup : MonoBehaviour
         Color panelColor = hc ? Color.black : HudPanel;
         Color textColor = Color.white;
         Color subTextColor = hc ? Color.white : new Color(0.80f, 0.80f, 0.84f, 1f);
-        Color barTrack = hc ? new Color(0.02f, 0.16f, 0.20f, 1f) : HudTeal;
-        Color barFill = hc ? UiTheme.HighContrastYellow : HudCyan;
+        Color barTrack = hc ? new Color(0.02f, 0.16f, 0.20f, 1f) : (warningStyle ? WarningTrack : HudTeal);
+        Color barFill = hc ? UiTheme.HighContrastYellow : (warningStyle ? WarningRed : HudCyan);
+        Color titleColor = hc ? Color.white : (warningStyle ? WarningRed : HudCyan);
+        string titleText = _customTitle ?? TutorialContent.TopicTitle(_topic);
         Color mentorColor = hc ? Color.white : _mentor.Color;
 
         _canvasGo = new GameObject("TutorialPopup_Canvas", typeof(RectTransform));
@@ -307,7 +329,7 @@ public class TutorialPopup : MonoBehaviour
         float tx = pad + tagW + 18f;
         float tw = Width - tx - pad;
         float y = pad - 2f;
-        y += UiTheme.CreateFittedText(root, "Title", UiTheme.Caps(TutorialContent.TopicTitle(_topic)), 24, true, hc ? Color.white : HudCyan, tx, y, tw, out _) + 6f;
+        y += UiTheme.CreateFittedText(root, "Title", UiTheme.Caps(titleText), 24, true, titleColor, tx, y, tw, out _) + 6f;
         y += UiTheme.CreateFittedText(root, "Body", _pages[_pageIndex].Text, 20, false, textColor, tx, y, tw, out _) + 12f;
 
         float contentBottom = Mathf.Max(y, mentorBottom + 10f);

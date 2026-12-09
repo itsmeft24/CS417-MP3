@@ -49,6 +49,7 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
 
     private Transform _rIndexTip;
     private bool _wasUnlimitedVoid;
+    private bool _warnedUnlimitedVoid;
 
     private struct UpFlickTracker
     {
@@ -90,14 +91,31 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         bool rStickTouched = IsStickTouched(_rightIn);
 
         leftHandState = EvaluateHandState(lGrip, lTrig, lFace, lTouch, Stats != null && Stats.HasFirstTechnique);
+        // Red's ready pose while Red is still locked: a flick from it triggers a mentor warning instead of a cast.
+        bool leftLocked = Stats != null && !Stats.HasFirstTechnique &&
+            EvaluateHandState(lGrip, lTrig, lFace, lTouch, true) == HandGestureState.LimitlessReady;
 
         // Unlimited Void: right hand raised up, grip pressed, trigger NOT touched, right stick touched (index finger pointing up)
-        bool isUnlimitedVoid =
-            Stats != null && Stats.CanCastDomain &&
+        bool voidSign =
             rGrip &&
             !rTrig && !rTrigTouched &&
             rStickTouched &&
             CheckRightHandRaisedPointingUp();
+        bool isUnlimitedVoid = Stats != null && Stats.CanCastDomain && voidSign;
+
+        // Void sign made but the domain is locked or the Combo meter isn't full -> mentor warning (once per attempt)
+        if (voidSign && !isUnlimitedVoid && Stats != null)
+        {
+            if (!_warnedUnlimitedVoid)
+            {
+                _warnedUnlimitedVoid = true;
+                TechniqueWarnings.ReportDomainBlocked(Stats, "Unlimited Void");
+            }
+        }
+        else
+        {
+            _warnedUnlimitedVoid = false;
+        }
 
         if (isUnlimitedVoid)
         {
@@ -114,13 +132,17 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         {
             _wasUnlimitedVoid = false;
             rightHandState = EvaluateHandState(rGrip, rTrig, rFace, rTouch, Stats != null && Stats.HasSecondTechnique);
-            rightLastTechnique = UpdateUpwardFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
+            bool rightLocked = Stats != null && !Stats.HasSecondTechnique &&
+                EvaluateHandState(rGrip, rTrig, rFace, rTouch, true) == HandGestureState.LimitlessReady;
+            rightLastTechnique = UpdateUpwardFlick(false, rightLocked ? HandGestureState.LimitlessReady : rightHandState,
+                _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick, rightLocked);
         }
 
         SetFistStates(leftHandState == HandGestureState.Fist, rightHandState == HandGestureState.Fist);
 
         // Left hand upward flick -> Red
-        leftLastTechnique = UpdateUpwardFlick(true, leftHandState, _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick);
+        leftLastTechnique = UpdateUpwardFlick(true, leftLocked ? HandGestureState.LimitlessReady : leftHandState,
+            _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick, leftLocked);
     }
 
     private bool CheckRightHandRaisedPointingUp()
@@ -158,7 +180,8 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         HandGestureState state,
         Transform handBone,
         Vector3 localFingerForwardAxis,
-        ref UpFlickTracker tracker)
+        ref UpFlickTracker tracker,
+        bool locked = false)
     {
         if (state != HandGestureState.LimitlessReady || handBone == null)
         {
@@ -197,7 +220,14 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
                 tracker.CooldownTimer = flickCooldown;
                 tracker.DisplayTimer = flickDisplayDuration;
 
-                if (isLeftHand)
+                if (locked)
+                {
+                    // Flicked a technique that isn't unlocked yet -> mentor explains instead of casting.
+                    tracker.LastLabel = "Locked";
+                    TechniqueWarnings.ReportNotLearned(Stats, isLeftHand ? "Red" : "Blue",
+                        isLeftHand ? PlayerStats.FirstTechniqueExperience : PlayerStats.SecondTechniqueExperience);
+                }
+                else if (isLeftHand)
                 {
                     tracker.LastLabel = "Red";
                     OnRedFlick?.Invoke();

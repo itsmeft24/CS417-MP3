@@ -169,7 +169,10 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
         PlayerStats stats = playerStats != null ? playerStats : PlayerStats.Active;
         if (stats != null && !stats.TrySpendCursedEnergy(blueCeCost))
+        {
+            TechniqueWarnings.ReportNotEnoughCursedEnergy(stats, "Blue", blueCeCost);
             return;
+        }
 
         if (voiceEmitter != null && blueVoiceClip != null)
             voiceEmitter.PlayTechniqueLine(blueVoiceClip);
@@ -211,7 +214,10 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
         PlayerStats stats = playerStats != null ? playerStats : PlayerStats.Active;
         if (stats != null && !stats.TrySpendCursedEnergy(redCeCost))
+        {
+            TechniqueWarnings.ReportNotEnoughCursedEnergy(stats, "Red", redCeCost);
             return;
+        }
 
         if (voiceEmitter != null && redVoiceClip != null)
             voiceEmitter.PlayTechniqueLine(redVoiceClip);

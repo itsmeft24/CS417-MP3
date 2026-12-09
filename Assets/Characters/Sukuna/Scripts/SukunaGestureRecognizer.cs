@@ -49,6 +49,20 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
 
     private bool _wasMalevolentShrine;
 
+    [Header("Mentor Warnings")]
+    [Tooltip("Seconds a locked Dismantle/Cleave sign must be held before the mentor warns (avoids false alarms while forming a fist).")]
+    public float lockedSignHoldSeconds = 0.4f;
+
+    private struct LockedSign
+    {
+        public float Held;
+        public bool Reported;
+    }
+
+    private LockedSign _leftLockedSign;
+    private LockedSign _rightLockedSign;
+    private bool _warnedShrine;
+
     private Transform _lMiddleKnuckle, _rMiddleKnuckle;
     private Transform _lIndexTip, _rIndexTip;
     private Transform _lThumbTip, _rThumbTip;
@@ -112,8 +126,10 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
             !lFacePressed && !lFaceOrStickTouched &&
             !rFacePressed && !rFaceOrStickTouched;
 
-        if (Stats != null && Stats.CanCastDomain && mudraInputsOk && CheckMalevolentShrineGeometry())
+        bool shrineSign = mudraInputsOk && CheckMalevolentShrineGeometry();
+        if (Stats != null && Stats.CanCastDomain && shrineSign)
         {
+            _warnedShrine = false;
             leftHandState = HandGestureState.MalevolentShrine;
             rightHandState = HandGestureState.MalevolentShrine;
             SetFistStates(false, false);
@@ -131,14 +147,53 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
         }
         _wasMalevolentShrine = false;
 
+        // Shrine sign made but the domain is locked or the Combo meter isn't full -> mentor warning (once per attempt)
+        if (shrineSign && Stats != null)
+        {
+            if (!_warnedShrine)
+            {
+                _warnedShrine = true;
+                TechniqueWarnings.ReportDomainBlocked(Stats, "Malevolent Shrine");
+            }
+        }
+        else
+        {
+            _warnedShrine = false;
+        }
+
         // 2. Per-hand states (shared Fist + Sukuna-only Dismantle)
         leftHandState = EvaluateSingleHandState(lGrip, lTrigPressed, lFacePressed, Stats != null && Stats.HasSecondTechnique);
         rightHandState = EvaluateSingleHandState(rGrip, rTrigPressed, rFacePressed, Stats != null && Stats.HasFirstTechnique);
         SetFistStates(leftHandState == HandGestureState.Fist, rightHandState == HandGestureState.Fist);
 
+        // Dismantle/Cleave sign (grip + face button, trigger off) held without knowing the technique -> mentor warning
+        UpdateLockedSign(ref _leftLockedSign,
+            lGrip && !lTrigPressed && lFacePressed && Stats != null && !Stats.HasSecondTechnique,
+            "Cleave", PlayerStats.SecondTechniqueExperience);
+        UpdateLockedSign(ref _rightLockedSign,
+            rGrip && !rTrigPressed && rFacePressed && Stats != null && !Stats.HasFirstTechnique,
+            "Dismantle", PlayerStats.FirstTechniqueExperience);
+
         // 3. Sukuna-only Dismantle wrist flicks
         leftFlickState = UpdateHandFlick(true, leftHandState, _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick);
         rightFlickState = UpdateHandFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
+    }
+
+    private void UpdateLockedSign(ref LockedSign sign, bool lockedSignHeld, string technique, int requiredExp)
+    {
+        if (!lockedSignHeld)
+        {
+            sign.Held = 0f;
+            sign.Reported = false;
+            return;
+        }
+
+        sign.Held += Time.deltaTime;
+        if (!sign.Reported && sign.Held >= lockedSignHoldSeconds)
+        {
+            sign.Reported = true;
+            TechniqueWarnings.ReportNotLearned(Stats, technique, requiredExp);
+        }
     }
 
     private static HandGestureState EvaluateSingleHandState(bool gripPressed, bool triggerPressed, bool facePressed, bool techniqueUnlocked)
