@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -7,10 +8,11 @@ using UnityEngine;
 ///  3. Smoothly tints the world's skybox dark red (via a runtime clone so disk assets stay clean).
 ///  4. Continuously spawns random-angled Dismantle & Cleave slashes to the left and right of Sukuna,
 ///     facing the same direction as him and raining down on everything in front of him.
-/// Does not end yet (deactivation logic to be added later).
 /// </summary>
 public class SukunaDomainExpansionController : MonoBehaviour
 {
+    private const float DurationSeconds = 30f;
+
     [Header("Hierarchy")]
     public Transform casterAnchor;
 
@@ -52,8 +54,10 @@ public class SukunaDomainExpansionController : MonoBehaviour
     private bool _nextSpawnLeft = true;
 
     private Material _sharedSlashMaterial;
+    private readonly List<GameObject> _barrageProjectiles = new List<GameObject>();
 
     // Runtime skybox tinting
+    private Material _originalSkybox;
     private Material _runtimeSkybox;
     private Color _origOverallColor = Color.white;
     private Color _origTopColor;
@@ -103,10 +107,20 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
     private void OnDestroy()
     {
+        foreach (GameObject projectile in _barrageProjectiles)
+        {
+            if (projectile != null)
+                Destroy(projectile);
+        }
+
         if (_sharedSlashMaterial != null)
             Destroy(_sharedSlashMaterial);
         if (_runtimeSkybox != null)
+        {
+            if (RenderSettings.skybox == _runtimeSkybox)
+                RenderSettings.skybox = _originalSkybox;
             Destroy(_runtimeSkybox);
+        }
     }
 
     private void CreateSlashMaterial()
@@ -121,10 +135,11 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
     private void PrepareRuntimeSkyboxClone()
     {
-        if (RenderSettings.skybox == null)
+        _originalSkybox = RenderSettings.skybox;
+        if (_originalSkybox == null)
             return;
 
-        _runtimeSkybox = new Material(RenderSettings.skybox);
+        _runtimeSkybox = new Material(_originalSkybox);
         RenderSettings.skybox = _runtimeSkybox;
 
         if (_runtimeSkybox.HasProperty(OverallColorId)) _origOverallColor = _runtimeSkybox.GetColor(OverallColorId);
@@ -143,6 +158,11 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
         float dt = Time.deltaTime;
         _elapsed += dt;
+        if (_elapsed >= DurationSeconds)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
         // 1. Smoothly rise shrine from below ground until it settles on groundY
         float riseT = Mathf.Clamp01(_elapsed / Mathf.Max(0.01f, riseDurationSeconds));
@@ -256,6 +276,7 @@ public class SukunaDomainExpansionController : MonoBehaviour
         if (spawnGrid)
         {
             GameObject go = new GameObject("Shrine_CleaveGrid");
+            _barrageProjectiles.Add(go);
             var grid = go.AddComponent<DismantleGridProjectile>();
             grid.Initialize(
                 spawnPos,
@@ -272,6 +293,7 @@ public class SukunaDomainExpansionController : MonoBehaviour
         else
         {
             GameObject go = new GameObject("Shrine_DismantleSlash");
+            _barrageProjectiles.Add(go);
             var slash = go.AddComponent<DismantleSlashProjectile>();
             slash.Initialize(
                 spawnPos,

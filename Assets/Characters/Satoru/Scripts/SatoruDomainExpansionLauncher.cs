@@ -22,7 +22,7 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     public AudioClip ryouikiTenkaiClip;
     public AudioClip muryokushoClip;
 
-    private bool _domainActive;
+    private GameObject _activeDomain;
 
     private void Awake()
     {
@@ -60,14 +60,11 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
 
     private void HandleUnlimitedVoidCast()
     {
-        // Domain Expansion cannot end or re-cast yet
-        if (_domainActive || domainExpansionPrefab == null)
+        if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
         if (xrCamera == null && gestureRecognizer != null)
             xrCamera = gestureRecognizer.xrCamera;
-
-        _domainActive = true;
 
         if (voiceEmitter != null)
             voiceEmitter.PlayDomainSequence(ryouikiTenkaiClip, muryokushoClip);
@@ -91,6 +88,7 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
         Vector3 spawnRootPos = casterPos - (domainRot * anchorLocal);
 
         GameObject domainGo = Instantiate(domainExpansionPrefab, spawnRootPos, domainRot);
+        _activeDomain = domainGo;
         var ctrl = domainGo.GetComponent<SatoruDomainExpansionController>();
         if (ctrl == null)
             ctrl = domainGo.AddComponent<SatoruDomainExpansionController>();
