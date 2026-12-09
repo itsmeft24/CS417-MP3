@@ -93,6 +93,7 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
         if (ctrl == null)
             ctrl = domainGo.AddComponent<SatoruDomainExpansionController>();
 
+        ctrl.BindPlayerOrigin(xrOriginTransform);
         ctrl.PlayFromStart();
     }
 }
