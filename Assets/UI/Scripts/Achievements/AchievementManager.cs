@@ -1,11 +1,15 @@
 using System;
 using UnityEngine;
 
+// Numbers are saved in the scene and PlayerPrefs - add new ids at the end, don't renumber.
 public enum AchievementId
 {
     FirstTechnique = 0,
     FirstSpiritExorcised = 1,
-    TenBuildingsDestroyed = 2
+    TenBuildingsDestroyed = 2,
+    TwentyFiveKoGuysExorcised = 3,
+    ComboMaxed = 4,
+    DomainUnlocked = 5
 }
 
 [Serializable]
@@ -19,9 +23,12 @@ public class AchievementDefinition
 
 /// <summary>
 /// Tracks achievement progress from gameplay events and shows a corner popup when one unlocks:
-///  - First Technique: use your first technique (cursed energy spent on Dismantle).
-///  - Exorcist: exorcise (kill) a cursed spirit.
+///  - First Technique: cast your first cursed technique (any technique that spends cursed energy).
+///  - Special Grade: exorcise 25 Ko-Guys.
+///  - Flow State: fill the combo meter to the max.
 ///  - Urban Renewal: destroy 10 buildings (each original building counts once, the first time it's cut apart).
+///  - Exorcist: exorcise your first Ko-Guy.
+///  - Domain Expansion: unlock your Domain Expansion (reach the experience threshold).
 /// </summary>
 [DisallowMultipleComponent]
 public class AchievementManager : MonoBehaviour
@@ -37,8 +44,11 @@ public class AchievementManager : MonoBehaviour
     public AchievementDefinition[] achievements =
     {
         new AchievementDefinition { id = AchievementId.FirstTechnique, title = "First Technique", description = "Used your first cursed technique.", target = 1 },
-        new AchievementDefinition { id = AchievementId.FirstSpiritExorcised, title = "Exorcist", description = "Exorcised your first cursed spirit.", target = 1 },
+        new AchievementDefinition { id = AchievementId.TwentyFiveKoGuysExorcised, title = "Special Grade", description = "Exorcised 25 Ko-Guys.", target = 25 },
+        new AchievementDefinition { id = AchievementId.ComboMaxed, title = "Flow State", description = "Filled your combo meter to the max.", target = 1 },
         new AchievementDefinition { id = AchievementId.TenBuildingsDestroyed, title = "Urban Renewal", description = "Destroyed 10 buildings in Shibuya.", target = 10 },
+        new AchievementDefinition { id = AchievementId.FirstSpiritExorcised, title = "Exorcist", description = "Exorcised your first Ko-Guy.", target = 1 },
+        new AchievementDefinition { id = AchievementId.DomainUnlocked, title = "Domain Expansion", description = "Unlocked your Domain Expansion.", target = 1 },
     };
 
     private const string Prefix = "CS417.Achievement.";
@@ -46,8 +56,6 @@ public class AchievementManager : MonoBehaviour
     private int[] _progress;
     private bool[] _unlocked;
     private AchievementPopup _popup;
-    private PlayerStats _stats;
-    private float _lastCe = -1f;
 
     private void Awake()
     {
@@ -72,14 +80,18 @@ public class AchievementManager : MonoBehaviour
     {
         KoGuyController.AnyKilled += HandleSpiritKilled;
         ShibuyaSliceableBuilding.OriginalBuildingDestroyed += HandleBuildingDestroyed;
+        PlayerStats.AnyTechniqueUsed += HandleTechniqueUsed;
+        PlayerStats.AnyComboMaxed += HandleComboMaxed;
+        PlayerStats.AnyDomainUnlocked += HandleDomainUnlocked;
     }
 
     private void OnDisable()
     {
         KoGuyController.AnyKilled -= HandleSpiritKilled;
         ShibuyaSliceableBuilding.OriginalBuildingDestroyed -= HandleBuildingDestroyed;
-        if (_stats != null)
-            _stats.OnCursedEnergyChanged -= HandleCursedEnergyChanged;
+        PlayerStats.AnyTechniqueUsed -= HandleTechniqueUsed;
+        PlayerStats.AnyComboMaxed -= HandleComboMaxed;
+        PlayerStats.AnyDomainUnlocked -= HandleDomainUnlocked;
     }
 
     private void OnDestroy()
@@ -87,27 +99,32 @@ public class AchievementManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    private void Start()
-    {
-        _stats = PlayerStats.Active != null ? PlayerStats.Active : FindAnyObjectByType<PlayerStats>();
-        if (_stats != null)
-        {
-            _lastCe = _stats.cursedEnergy;
-            _stats.OnCursedEnergyChanged += HandleCursedEnergyChanged;
-        }
-    }
-
     // ------------------------------------------------------------------ gameplay hooks
+    // PlayerStats events are game-wide, so this works for whichever character is active
+    // (the character switcher can swap Ryomen Sukuna / Satoru Gojo mid-game).
 
-    private void HandleCursedEnergyChanged(float current, float max)
+    private static bool IsPlayer(PlayerStats stats) => stats != null && (PlayerStats.Active == null || PlayerStats.Active == stats);
+
+    private void HandleTechniqueUsed(PlayerStats stats)
     {
-        // Cursed energy only drops when a technique is cast.
-        if (_lastCe >= 0f && current < _lastCe - 0.001f)
-            AddProgress(AchievementId.FirstTechnique);
-        _lastCe = current;
+        if (IsPlayer(stats)) AddProgress(AchievementId.FirstTechnique);
     }
 
-    private void HandleSpiritKilled(KoGuyController spirit) => AddProgress(AchievementId.FirstSpiritExorcised);
+    private void HandleComboMaxed(PlayerStats stats)
+    {
+        if (IsPlayer(stats)) AddProgress(AchievementId.ComboMaxed);
+    }
+
+    private void HandleDomainUnlocked(PlayerStats stats)
+    {
+        if (IsPlayer(stats)) AddProgress(AchievementId.DomainUnlocked);
+    }
+
+    private void HandleSpiritKilled(KoGuyController spirit)
+    {
+        AddProgress(AchievementId.FirstSpiritExorcised);
+        AddProgress(AchievementId.TwentyFiveKoGuysExorcised);
+    }
 
     private void HandleBuildingDestroyed(ShibuyaSliceableBuilding building) => AddProgress(AchievementId.TenBuildingsDestroyed);
 
