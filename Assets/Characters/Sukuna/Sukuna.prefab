@@ -269,7 +269,7 @@ MonoBehaviour:
   cleaveVoiceClip: {fileID: 8300000, guid: 627dc7ebff52b2c4384a2fb3705104d5, type: 3}
   dismantleCeCost: 10
   slashRecordDuration: 0.08
-  spawnForwardOffsetMeters: 0.85
+  spawnForwardOffsetMeters: 0.25
   projectileSpeedMetersPerSec: 55
   initialLengthMeters: 1.4
   lengthGrowthMetersPerSec: 40

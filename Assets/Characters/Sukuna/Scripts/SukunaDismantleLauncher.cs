@@ -2,10 +2,11 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Listens for Dismantle wrist flicks from SukunaGestureRecognizer, records the index fingertip's
-/// screen-space positions into a fixed-size array (zero per-slash heap allocation) over a short
-/// window, solves the orthogonal best-fit straight line, and launches a red DismantleSlashProjectile
-/// outward from Sukuna's head that grows linearly in length until despawn.
+/// Listens for Dismantle/Cleave wrist flicks from SukunaGestureRecognizer, records the index fingertip's
+/// 3D world-space trace and finger pointing direction into fixed-size arrays (zero per-slash heap allocation)
+/// over a short window, solves the orthogonal best-fit straight line perpendicular to the finger's outward
+/// direction, and launches either a single red DismantleSlashProjectile (right hand) or 3x3 Cleave
+/// DismantleGridProjectile (left hand) outward away from the index finger.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(60)]
@@ -35,8 +36,8 @@ public class SukunaDismantleLauncher : MonoBehaviour
     [Range(0.03f, 0.25f)] public float slashRecordDuration = 0.08f;
 
     [Header("Dismantle Projectile Tuning (Real-World Meters, Auto-Scaled)")]
-    [Tooltip("Forward distance in front of the head/camera where the slash spawns (meters).")]
-    public float spawnForwardOffsetMeters = 0.85f;
+    [Tooltip("Forward distance outward from the index fingertip trace where the slash spawns (meters).")]
+    public float spawnForwardOffsetMeters = 0.25f;
     [Tooltip("Outward travel speed of the Dismantle slash (meters/sec).")]
     public float projectileSpeedMetersPerSec = 55f;
     [Tooltip("Initial length of the red slash line at spawn (meters).")]
@@ -56,7 +57,9 @@ public class SukunaDismantleLauncher : MonoBehaviour
     [Tooltip("Linear side-length growth rate of the 3x3 grid as it travels outward (meters/sec).")]
     public float gridSizeGrowthMetersPerSec = 22f;
 
+    private Transform _lIndexBase;
     private Transform _lIndexTip;
+    private Transform _rIndexBase;
     private Transform _rIndexTip;
     private float _worldScale = 1f;
     private Material _sharedSlashMaterial;
@@ -67,12 +70,10 @@ public class SukunaDismantleLauncher : MonoBehaviour
         public bool IsRecording;
         public float Elapsed;
         public int SampleCount;
-        public Vector2[] ScreenSamples;
+        public Vector3[] WorldSamples;
+        public Vector2[] PlaneSamples;
+        public Vector3 FingerDirAccum;
         public SukunaGestureRecognizer.FlickDirection FallbackDirection;
-        public Vector3 CaptureCamPos;
-        public Vector3 CaptureCamFwd;
-        public Vector3 CaptureCamRight;
-        public Vector3 CaptureCamUp;
     }
 
     private SlashRecorder _leftRecorder;
@@ -92,8 +93,10 @@ public class SukunaDismantleLauncher : MonoBehaviour
                 ? gestureRecognizer.xrCamera
                 : (Camera.main != null ? Camera.main.transform : null);
 
-        _leftRecorder.ScreenSamples = new Vector2[MaxSlashSamples];
-        _rightRecorder.ScreenSamples = new Vector2[MaxSlashSamples];
+        _leftRecorder.WorldSamples = new Vector3[MaxSlashSamples];
+        _leftRecorder.PlaneSamples = new Vector2[MaxSlashSamples];
+        _rightRecorder.WorldSamples = new Vector3[MaxSlashSamples];
+        _rightRecorder.PlaneSamples = new Vector2[MaxSlashSamples];
 
         ResolveBonesAndScale();
         CreateSharedSlashMaterial();
@@ -137,7 +140,9 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     private void ResolveBonesAndScale()
     {
+        _lIndexBase = FindBone("L_indexfinger_A", "L_hand");
         _lIndexTip = FindBone("L_indexfinger_C_end", "L_indexfinger_C");
+        _rIndexBase = FindBone("R_indexfinger_A", "R_hand");
         _rIndexTip = FindBone("R_indexfinger_C_end", "R_indexfinger_C");
 
         Transform head = FindBone("head");
@@ -167,72 +172,65 @@ public class SukunaDismantleLauncher : MonoBehaviour
         if (xrCamera == null && gestureRecognizer != null && gestureRecognizer.xrCamera != null)
             xrCamera = gestureRecognizer.xrCamera;
 
-        if (xrCamera == null)
-            return;
-
         if (isLeftHand)
-            StartRecording(ref _leftRecorder, _lIndexTip, direction);
+            StartRecording(ref _leftRecorder, _lIndexBase, _lIndexTip, direction);
         else
-            StartRecording(ref _rightRecorder, _rIndexTip, direction);
+            StartRecording(ref _rightRecorder, _rIndexBase, _rIndexTip, direction);
     }
 
     private void StartRecording(
         ref SlashRecorder rec,
+        Transform indexBase,
         Transform indexTip,
         SukunaGestureRecognizer.FlickDirection fallbackDir)
     {
         rec.IsRecording = true;
         rec.Elapsed = 0f;
         rec.SampleCount = 0;
+        rec.FingerDirAccum = Vector3.zero;
         rec.FallbackDirection = fallbackDir;
-        rec.CaptureCamPos = xrCamera.position;
-        rec.CaptureCamFwd = xrCamera.forward;
-        rec.CaptureCamRight = xrCamera.right;
-        rec.CaptureCamUp = xrCamera.up;
 
-        RecordSample(ref rec, indexTip);
+        RecordSample(ref rec, indexBase, indexTip);
     }
 
     private void LateUpdate()
     {
-        if (xrCamera == null)
-            return;
-
-        UpdateRecorder(ref _leftRecorder, _lIndexTip, isLeftHand: true);
-        UpdateRecorder(ref _rightRecorder, _rIndexTip, isLeftHand: false);
+        UpdateRecorder(ref _leftRecorder, _lIndexBase, _lIndexTip, isLeftHand: true);
+        UpdateRecorder(ref _rightRecorder, _rIndexBase, _rIndexTip, isLeftHand: false);
     }
 
-    private void UpdateRecorder(ref SlashRecorder rec, Transform indexTip, bool isLeftHand)
+    private void UpdateRecorder(ref SlashRecorder rec, Transform indexBase, Transform indexTip, bool isLeftHand)
     {
         if (!rec.IsRecording)
             return;
 
         rec.Elapsed += Time.deltaTime;
-        RecordSample(ref rec, indexTip);
+        RecordSample(ref rec, indexBase, indexTip);
 
         if (rec.Elapsed >= slashRecordDuration || rec.SampleCount >= MaxSlashSamples)
         {
             rec.IsRecording = false;
-            SolveAndLaunchSlash(ref rec, isLeftHand);
+            SolveAndLaunchSlash(ref rec, indexBase, indexTip, isLeftHand);
         }
     }
 
-    private void RecordSample(ref SlashRecorder rec, Transform indexTip)
+    private void RecordSample(ref SlashRecorder rec, Transform indexBase, Transform indexTip)
     {
         if (indexTip == null || rec.SampleCount >= MaxSlashSamples)
             return;
 
-        // Project fingertip into camera-plane normalized screen space (stereo-safe, zero allocation)
-        Vector3 rel = indexTip.position - rec.CaptureCamPos;
-        float depth = Mathf.Max(0.1f * _worldScale, Vector3.Dot(rel, rec.CaptureCamFwd));
-        float sx = Vector3.Dot(rel, rec.CaptureCamRight) / depth;
-        float sy = Vector3.Dot(rel, rec.CaptureCamUp) / depth;
-
-        rec.ScreenSamples[rec.SampleCount] = new Vector2(sx, sy);
+        rec.WorldSamples[rec.SampleCount] = indexTip.position;
         rec.SampleCount++;
+
+        if (indexBase != null)
+        {
+            Vector3 fingerVec = indexTip.position - indexBase.position;
+            if (fingerVec.sqrMagnitude > 1e-6f)
+                rec.FingerDirAccum += fingerVec.normalized;
+        }
     }
 
-    private void SolveAndLaunchSlash(ref SlashRecorder rec, bool isLeftHand)
+    private void SolveAndLaunchSlash(ref SlashRecorder rec, Transform indexBase, Transform indexTip, bool isLeftHand)
     {
         // Both Dismantle and Cleave use the same cursed energy cost.
         SukunaStats stats = sukunaStats != null ? sukunaStats : SukunaStats.Instance;
@@ -244,16 +242,56 @@ public class SukunaDismantleLauncher : MonoBehaviour
             return;
         }
 
-        // 1. Solve total-least-squares (PCA) straight line in 2D screen space
-        Vector2 lineDir2D = SolveBestFitLine2D(rec.ScreenSamples, rec.SampleCount, rec.FallbackDirection);
+        // 1. Outward travel direction projected away from the index finger (independent of HMD rotation)
+        Vector3 travelDir;
+        if (rec.FingerDirAccum.sqrMagnitude > 1e-6f)
+        {
+            travelDir = rec.FingerDirAccum.normalized;
+        }
+        else if (indexBase != null && indexTip != null && (indexTip.position - indexBase.position).sqrMagnitude > 1e-6f)
+        {
+            travelDir = (indexTip.position - indexBase.position).normalized;
+        }
+        else
+        {
+            travelDir = xrCamera != null ? xrCamera.forward.normalized : transform.forward;
+        }
 
-        // 2. Map 2D screen-space line direction to 3D world-space slash axis
-        Vector3 travelDir = xrCamera.forward.normalized;
-        Vector3 camRight = xrCamera.right.normalized;
-        Vector3 camUp = xrCamera.up.normalized;
+        // 2. Compute 3D centroid of traced fingertip positions for spawn origin
+        Vector3 centroidWS;
+        if (rec.SampleCount > 0)
+        {
+            centroidWS = Vector3.zero;
+            for (int i = 0; i < rec.SampleCount; i++)
+                centroidWS += rec.WorldSamples[i];
+            centroidWS /= rec.SampleCount;
+        }
+        else if (indexTip != null)
+        {
+            centroidWS = indexTip.position;
+        }
+        else
+        {
+            centroidWS = xrCamera != null ? xrCamera.position : transform.position;
+        }
 
-        Vector3 slashAxisWS = (camRight * lineDir2D.x + camUp * lineDir2D.y).normalized;
-        Vector3 spawnPos = xrCamera.position + travelDir * (spawnForwardOffsetMeters * _worldScale);
+        // 3. Project traced 3D fingertip positions onto the plane perpendicular to travelDir
+        Vector3 planeRight = Vector3.Cross(Vector3.up, travelDir);
+        if (planeRight.sqrMagnitude < 1e-4f)
+            planeRight = Vector3.Cross(Vector3.right, travelDir);
+        planeRight.Normalize();
+        Vector3 planeUp = Vector3.Cross(travelDir, planeRight).normalized;
+
+        for (int i = 0; i < rec.SampleCount; i++)
+        {
+            Vector3 rel = rec.WorldSamples[i] - centroidWS;
+            rec.PlaneSamples[i] = new Vector2(Vector3.Dot(rel, planeRight), Vector3.Dot(rel, planeUp));
+        }
+
+        // 4. Solve total-least-squares (PCA) straight line in the finger-perpendicular plane
+        Vector2 lineDir2D = SolveBestFitLine2D(rec.PlaneSamples, rec.SampleCount, rec.FallbackDirection);
+        Vector3 slashAxisWS = (planeRight * lineDir2D.x + planeUp * lineDir2D.y).normalized;
+        Vector3 spawnPos = centroidWS + travelDir * (spawnForwardOffsetMeters * _worldScale);
 
         // 3. Left hand fires a 3x3 Cleave/Dismantle grid (Hachi); right hand fires a single Dismantle slash (Kai)
         if (isLeftHand)
