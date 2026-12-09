@@ -28,7 +28,7 @@ public class SukunaDismantleLauncher : MonoBehaviour
     public AudioClip cleaveVoiceClip;
 
     [Header("Cursed Energy Cost")]
-    public float dismantleCeCost = 5f;
+    public float dismantleCeCost = 10f;
 
     [Header("Slash Recording")]
     [Tooltip("Duration (seconds) to record index fingertip samples after a Dismantle wrist flick.")]
@@ -234,7 +234,7 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     private void SolveAndLaunchSlash(ref SlashRecorder rec, bool isLeftHand)
     {
-        // Expend Cursed Energy (-5 CE per Dismantle); abort if insufficient CE
+        // Both Dismantle and Cleave use the same cursed energy cost.
         SukunaStats stats = sukunaStats != null ? sukunaStats : SukunaStats.Instance;
         if (stats == null || !(isLeftHand ? stats.HasSecondTechnique : stats.HasFirstTechnique))
             return;

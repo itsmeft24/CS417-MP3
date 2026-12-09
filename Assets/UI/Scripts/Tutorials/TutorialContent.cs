@@ -116,14 +116,14 @@ public static class TutorialContent
                 return new[]
                 {
                     new TutorialPage("Lord Sukuna, at 3 EXP you have regained Dismantle."),
-                    new TutorialPage("Hold the right grip and press A or B with your trigger finger off. Flick your right wrist to send a single slash along your cut. It costs 5 cursed energy.")
+                    new TutorialPage("Hold the right grip and press A or B with your trigger finger off. Flick your right wrist to send a single slash along your cut. It costs 10 cursed energy.")
                 };
 
             case TutorialTopic.Cleave:
                 return new[]
                 {
                     new TutorialPage("At 7 EXP, Lord Sukuna, Cleave is yours to command."),
-                    new TutorialPage("Hold the left grip and press X or Y with your trigger finger off. Flick your left wrist to launch a widening grid of slashes. It costs 5 cursed energy.")
+                    new TutorialPage("Hold the left grip and press X or Y with your trigger finger off. Flick your left wrist to launch a widening grid of slashes. It costs 10 cursed energy.")
                 };
 
             case TutorialTopic.MalevolentShrine:

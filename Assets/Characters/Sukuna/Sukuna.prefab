@@ -267,7 +267,7 @@ MonoBehaviour:
   gridProjectilePrefab: {fileID: 0}
   dismantleVoiceClip: {fileID: 8300000, guid: 08faa5b9467b3c64f8cfbf5c1887d6db, type: 3}
   cleaveVoiceClip: {fileID: 8300000, guid: 627dc7ebff52b2c4384a2fb3705104d5, type: 3}
-  dismantleCeCost: 5
+  dismantleCeCost: 10
   slashRecordDuration: 0.08
   spawnForwardOffsetMeters: 0.85
   projectileSpeedMetersPerSec: 55
