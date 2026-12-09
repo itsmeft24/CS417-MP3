@@ -129,7 +129,9 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
         bool shrineSign = mudraInputsOk && CheckMalevolentShrineGeometry();
         if (Stats != null && Stats.CanCastDomain && shrineSign)
         {
-            _warnedShrine = false;
+            // Casting spends the whole Combo meter, so the sign is still held next frame with an empty meter.
+            // Mark this attempt as handled so no "combo not full" warning fires until the sign is released.
+            _warnedShrine = true;
             leftHandState = HandGestureState.MalevolentShrine;
             rightHandState = HandGestureState.MalevolentShrine;
             SetFistStates(false, false);
