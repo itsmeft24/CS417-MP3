@@ -45,6 +45,8 @@ public class SukunaDomainExpansionController : MonoBehaviour
     private Transform _xrCamera;
     private float _worldScale = 100f;
     private float _groundY;
+    private float _preDomainOriginY;
+    private bool _hasSavedOriginY;
     private Vector3 _startPos;
     private Vector3 _targetPos;
     private float _elapsed;
@@ -90,6 +92,11 @@ public class SukunaDomainExpansionController : MonoBehaviour
         _groundY = groundY;
         _xrOrigin = xrOrigin;
         _xrCamera = xrCamera;
+        if (_xrOrigin != null)
+        {
+            _preDomainOriginY = _xrOrigin.position.y;
+            _hasSavedOriginY = true;
+        }
 
         _targetPos = targetRootPosition;
         _startPos = targetRootPosition - Vector3.up * (riseDepthMeters * _worldScale);
@@ -107,6 +114,14 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
     private void OnDestroy()
     {
+        // Snap player back down to their pre-domain ground height (preserving CharacterHeightAdjuster offset)
+        if (_hasSavedOriginY && _xrOrigin != null)
+        {
+            Vector3 p = _xrOrigin.position;
+            p.y = _preDomainOriginY;
+            _xrOrigin.position = p;
+        }
+
         foreach (GameObject projectile in _barrageProjectiles)
         {
             if (projectile != null)

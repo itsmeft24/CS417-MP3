@@ -54,6 +54,9 @@ public class SatoruDomainExpansionController : MonoBehaviour
     private MaterialPropertyBlock _hemisphereMpb;
     private MaterialPropertyBlock _circleMpb;
     private bool _worldHidden;
+    private Transform _xrOrigin;
+    private float _preDomainOriginY;
+    private bool _hasSavedOriginY;
     private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
     private readonly List<KoGuyController> _frozenEnemies = new List<KoGuyController>();
 
@@ -121,8 +124,26 @@ public class SatoruDomainExpansionController : MonoBehaviour
         }
     }
 
+    /// <summary>Records the player's XR Origin & pre-domain ground height so dispelling snaps them cleanly back.</summary>
+    public void BindPlayerOrigin(Transform xrOrigin)
+    {
+        _xrOrigin = xrOrigin;
+        if (_xrOrigin != null)
+        {
+            _preDomainOriginY = _xrOrigin.position.y;
+            _hasSavedOriginY = true;
+        }
+    }
+
     private void OnDisable()
     {
+        if (Application.isPlaying && _hasSavedOriginY && _xrOrigin != null)
+        {
+            Vector3 p = _xrOrigin.position;
+            p.y = _preDomainOriginY;
+            _xrOrigin.position = p;
+        }
+
         foreach (Renderer hiddenRenderer in _hiddenRenderers)
         {
             if (hiddenRenderer != null)
