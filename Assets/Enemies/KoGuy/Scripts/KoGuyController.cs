@@ -47,7 +47,6 @@ public class KoGuyController : MonoBehaviour
 
     /// <summary>
     /// Fired whenever a player attack lands on a live Ko-Guy (drives the combo meter).
-    /// Ko-Guys currently die in one hit; if they get more health later, call RaiseHit() from the damage path.
     /// </summary>
     public static event Action<KoGuyController> AnyHit;
 
@@ -58,7 +57,15 @@ public class KoGuyController : MonoBehaviour
         AnyHit = null;
     }
 
-    private void RaiseHit() => AnyHit?.Invoke(this);
+    private void ReportDeath()
+    {
+        Vector3 dropPosition = transform.position;
+        dropPosition.y = _groundY;
+        KoGuyExperienceOrb.Spawn(dropPosition, _worldScale);
+        AnyHit?.Invoke(this);
+        OnKilled?.Invoke(this);
+        AnyKilled?.Invoke(this);
+    }
 
     private Vector3 _homeCenter;
     private Vector3 _grazeTarget;
@@ -253,15 +260,18 @@ public class KoGuyController : MonoBehaviour
     /// </summary>
     public void ExplodeFromRedImpact(Vector3 impactCenter)
     {
+        ShatterFromImpact(impactCenter);
+    }
+
+    public void ShatterFromImpact(Vector3 impactCenter)
+    {
         if (_isDying)
             return;
 
         _isDying = true;
         _sliceWindowTimer = 0f;
         _lastCutCenter = impactCenter;
-        RaiseHit();
-        OnKilled?.Invoke(this);
-        AnyKilled?.Invoke(this);
+        ReportDeath();
 
         // Collect original child meshes (both static MeshFilters and animated SkinnedMeshRenderers)
         CollectSliceablePieces();
@@ -506,9 +516,7 @@ public class KoGuyController : MonoBehaviour
             // First slash: detach child meshes (static or baked skinned) into sliceable working pieces
             _isDying = true;
             _sliceWindowTimer = multiSliceWindowSeconds;
-            RaiseHit();
-            OnKilled?.Invoke(this);
-            AnyKilled?.Invoke(this);
+            ReportDeath();
 
             CollectSliceablePieces();
         }

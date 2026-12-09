@@ -39,6 +39,8 @@ public class PlayerHudController : MonoBehaviour
     private Image _panelImage;
     private Text _ceLabel;
     private Text _healthLabel;
+    private Text _experienceLabel;
+    private int _shownExperience = -1;
     private SlantedBarGraphic _ceTrack;
     private SlantedBarGraphic _healthTrack;
 
@@ -160,7 +162,9 @@ public class PlayerHudController : MonoBehaviour
         _ceFillBar = CreateSlantedGraphic(ceTrackGo.transform, "CE_Fill", new Color(0.153f, 0.773f, 0.961f, 1f), -9f);
         _ceFillBar.SetRange(0f, 1f);
 
-        _healthLabel = CreateLabel(panelGo.transform, "Health_Label", "HEALTH", font, 30, new Vector2(18f, -66f), new Vector2(324f, 36f));
+        _healthLabel = CreateLabel(panelGo.transform, "Health_Label", "HEALTH", font, 30, new Vector2(18f, -66f), new Vector2(174f, 36f));
+        _experienceLabel = CreateLabel(panelGo.transform, "EXP_Label", "EXP 0", font, 20, new Vector2(192f, -66f), new Vector2(150f, 36f));
+        _experienceLabel.alignment = TextAnchor.MiddleRight;
         GameObject hpGroupGo = CreateBarContainer(panelGo.transform, "Health_BarGroup", new Vector2(18f, -108f), new Vector2(324f, 28f));
         _healthBarGroupRect = hpGroupGo.GetComponent<RectTransform>();
         _healthBarBasePos = _healthBarGroupRect.anchoredPosition;
@@ -271,6 +275,7 @@ public class PlayerHudController : MonoBehaviour
 
         StyleLabel(_ceLabel, "Cursed Energy", 20, hc);
         StyleLabel(_healthLabel, "Health", 30, hc);
+        StyleLabel(_experienceLabel, $"EXP {Mathf.Max(0, _shownExperience)}", 20, hc);
         StyleLabel(_comboLabel, "Combo", 20, hc);
         if (_comboCountText != null)
         {
@@ -412,6 +417,12 @@ public class PlayerHudController : MonoBehaviour
         float dt = Time.deltaTime;
 
         UpdateCombo(dt);
+
+        if (stats.Experience != _shownExperience)
+        {
+            _shownExperience = stats.Experience;
+            _experienceLabel.text = $"EXP {_shownExperience}";
+        }
 
         float targetCe01 = stats.CursedEnergyNormalized;
         float ceLerp = 1f - Mathf.Exp(-ceSmoothSpeed * dt);

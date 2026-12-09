@@ -29,6 +29,12 @@ public class PlayerStats : MonoBehaviour
 
     /// <summary>Consecutive hits since the combo was last reset.</summary>
     public int ComboHits { get; private set; }
+    public int Experience { get; private set; }
+
+    public void CollectExperienceOrb()
+    {
+        Experience++;
+    }
 
     public event Action<float, float, float> OnHealthDamaged;
     /// <summary>(currentCombo, maxCombo)</summary>

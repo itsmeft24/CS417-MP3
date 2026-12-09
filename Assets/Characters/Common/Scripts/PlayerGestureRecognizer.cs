@@ -36,6 +36,13 @@ public class PlayerGestureRecognizer : MonoBehaviour
     protected Transform _lHand, _rHand;
     protected float _worldScale = 1f;
 
+    private const float MinimumPunchSpeedMetersPerSecond = 0.8f;
+    private const float MaximumPunchStepMeters = 0.75f;
+    private bool _hasPreviousPunchPose;
+    private Vector3 _previousPlayerPosition;
+    private Vector3 _previousLeftHandPosition;
+    private Vector3 _previousRightHandPosition;
+
     protected struct HandInputs
     {
         public InputAction Trigger;
@@ -99,6 +106,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
 
     protected virtual void OnDisable()
     {
+        _hasPreviousPunchPose = false;
         _leftIn.SetEnabled(false);
         _rightIn.SetEnabled(false);
         if (gestureCanvas != null)
@@ -222,6 +230,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
             xrCamera = bodyDriver.xrCamera;
 
         EvaluateGestures();
+        CheckFistHits();
 
         if (gestureCanvas != null && gestureCanvas.gameObject.activeSelf != showElbowHud)
             gestureCanvas.gameObject.SetActive(showElbowHud);
@@ -231,6 +240,54 @@ public class PlayerGestureRecognizer : MonoBehaviour
             UpdateElbowCanvasTransform();
             if (gestureText != null)
                 gestureText.text = FormatHudText();
+        }
+    }
+
+    private void CheckFistHits()
+    {
+        Vector3 playerPosition = transform.position;
+        Vector3 leftHandPosition = _lHand != null ? _lHand.position : playerPosition;
+        Vector3 rightHandPosition = _rHand != null ? _rHand.position : playerPosition;
+
+        if (_hasPreviousPunchPose)
+        {
+            Vector3 playerMovement = playerPosition - _previousPlayerPosition;
+            if (isLeftFist && _lHand != null)
+                CheckPunch(_previousLeftHandPosition, leftHandPosition, playerMovement);
+            if (isRightFist && _rHand != null)
+                CheckPunch(_previousRightHandPosition, rightHandPosition, playerMovement);
+        }
+
+        _previousPlayerPosition = playerPosition;
+        _previousLeftHandPosition = leftHandPosition;
+        _previousRightHandPosition = rightHandPosition;
+        _hasPreviousPunchPose = true;
+    }
+
+    private void CheckPunch(Vector3 previousHand, Vector3 currentHand, Vector3 playerMovement)
+    {
+        // Account for the avatar's movement before testing for a swing.
+        Vector3 start = previousHand + playerMovement;
+        Vector3 swing = currentHand - start;
+        float distanceSquared = swing.sqrMagnitude;
+        float minimumStep = MinimumPunchSpeedMetersPerSecond * _worldScale * Time.deltaTime;
+        float maximumStep = MaximumPunchStepMeters * _worldScale;
+        if (distanceSquared <= minimumStep * minimumStep || distanceSquared > maximumStep * maximumStep)
+            return;
+
+        var enemies = KoGuyController.ActiveEnemies;
+        for (int i = enemies.Count - 1; i >= 0; i--)
+        {
+            KoGuyController enemy = enemies[i];
+            if (enemy == null || !enemy.IsAlive)
+                continue;
+
+            Vector3 center = enemy.WorldCenter;
+            float alongSwing = Mathf.Clamp01(Vector3.Dot(center - start, swing) / distanceSquared);
+            Vector3 contact = start + swing * alongSwing;
+            float radius = enemy.WorldHitRadius;
+            if ((center - contact).sqrMagnitude <= radius * radius)
+                enemy.ShatterFromImpact(contact);
         }
     }
 
