@@ -13,17 +13,24 @@ public class SatoruLimitlessLauncher : MonoBehaviour
     [Header("References")]
     public SatoruGestureRecognizer gestureRecognizer;
     public PlayerStats playerStats;
+    public PlayerVoiceEmitter voiceEmitter;
     public Transform xrCamera;
     public GameObject blueOrbPrefab;
     public GameObject redOrbPrefab;
+
+    [Header("Voice Clips (3D Behind Headset)")]
+    public AudioClip blueVoiceClip;
+    public AudioClip redVoiceClip;
 
     [Header("Cursed Energy Costs")]
     public float blueCeCost = 10f;
     public float redCeCost = 15f;
 
     [Header("Spawn Offset (Real-World Meters, Auto-Scaled)")]
-    [Tooltip("Forward offset in front of Satoru's index fingertip where Blue/Red spawns (meters).")]
-    public float fingertipForwardOffsetMeters = 0.25f;
+    [Tooltip("Forward offset right off Satoru's index fingertip where Blue/Red spawns (meters).")]
+    public float fingertipForwardOffsetMeters = 0.06f;
+    [Tooltip("Initial visual radius on the fingertip before rapidly expanding to full orb radius (meters).")]
+    public float fingertipBirthRadiusMeters = 0.08f;
     [Tooltip("Fallback forward offset from camera if fingertip bones are not found (meters).")]
     public float spawnForwardOffsetMeters = 0.95f;
 
@@ -45,7 +52,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
     public float redRepulsionAccelerationMetersPerSec2 = 42f;
     public float redMaxDistanceMeters = 180f;
 
+    private Transform _lIndexBase;
     private Transform _lIndexTip;
+    private Transform _rIndexBase;
     private Transform _rIndexTip;
     private float _worldScale = 1f;
 
@@ -55,6 +64,8 @@ public class SatoruLimitlessLauncher : MonoBehaviour
             gestureRecognizer = GetComponent<SatoruGestureRecognizer>();
         if (playerStats == null)
             playerStats = GetComponent<PlayerStats>();
+        if (voiceEmitter == null)
+            voiceEmitter = GetComponent<PlayerVoiceEmitter>();
 
         if (xrCamera == null)
             xrCamera = gestureRecognizer != null && gestureRecognizer.xrCamera != null
@@ -102,7 +113,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
     private void ResolveBonesAndScale()
     {
+        _lIndexBase = FindBone("L_indexfinger_A", "L_hand");
         _lIndexTip = FindBone("L_indexfinger_C_end", "L_indexfinger_C");
+        _rIndexBase = FindBone("R_indexfinger_A", "R_hand");
         _rIndexTip = FindBone("R_indexfinger_C_end", "R_indexfinger_C");
 
         Transform head = FindBone("head");
@@ -113,8 +126,34 @@ public class SatoruLimitlessLauncher : MonoBehaviour
         }
     }
 
-    private Vector3 ComputeOrbSpawnPosition(Transform fingertip, Vector3 travelDir)
+    private Vector3 ComputeFingerAimDirection(
+        ref Transform fingerBase,
+        ref Transform fingerTip,
+        string baseBone,
+        string baseFallback,
+        string tipBone,
+        string tipFallback)
     {
+        if (fingerBase == null)
+            fingerBase = FindBone(baseBone, baseFallback);
+        if (fingerTip == null)
+            fingerTip = FindBone(tipBone, tipFallback);
+
+        if (fingerBase != null && fingerTip != null)
+        {
+            Vector3 fingerVec = fingerTip.position - fingerBase.position;
+            if (fingerVec.sqrMagnitude > 1e-6f)
+                return fingerVec.normalized;
+        }
+
+        return xrCamera != null ? xrCamera.forward.normalized : transform.forward;
+    }
+
+    private Vector3 ComputeOrbSpawnPosition(ref Transform fingertip, string primaryBone, string fallbackBone, Vector3 travelDir)
+    {
+        if (fingertip == null)
+            fingertip = FindBone(primaryBone, fallbackBone);
+
         if (fingertip != null)
             return fingertip.position + travelDir * (fingertipForwardOffsetMeters * _worldScale);
 
@@ -132,8 +171,14 @@ public class SatoruLimitlessLauncher : MonoBehaviour
         if (stats != null && !stats.TrySpendCursedEnergy(blueCeCost))
             return;
 
-        Vector3 dir = xrCamera.forward.normalized;
-        Vector3 spawnPos = ComputeOrbSpawnPosition(_rIndexTip, dir);
+        if (voiceEmitter != null && blueVoiceClip != null)
+            voiceEmitter.PlayTechniqueLine(blueVoiceClip);
+
+        Vector3 dir = ComputeFingerAimDirection(
+            ref _rIndexBase, ref _rIndexTip,
+            "R_indexfinger_A", "R_hand",
+            "R_indexfinger_C_end", "R_indexfinger_C");
+        Vector3 spawnPos = ComputeOrbSpawnPosition(ref _rIndexTip, "R_indexfinger_C_end", "R_indexfinger_C", dir);
 
         GameObject go = blueOrbPrefab != null
             ? Instantiate(blueOrbPrefab, spawnPos, Quaternion.identity)
@@ -152,7 +197,8 @@ public class SatoruLimitlessLauncher : MonoBehaviour
             blueAttractionRadiusMeters * _worldScale,
             bluePullAccelerationMetersPerSec2 * _worldScale,
             blueShellDampRate,
-            blueSettledDurationSeconds
+            blueSettledDurationSeconds,
+            fingertipBirthRadiusMeters * _worldScale
         );
     }
 
@@ -167,8 +213,14 @@ public class SatoruLimitlessLauncher : MonoBehaviour
         if (stats != null && !stats.TrySpendCursedEnergy(redCeCost))
             return;
 
-        Vector3 dir = xrCamera.forward.normalized;
-        Vector3 spawnPos = ComputeOrbSpawnPosition(_lIndexTip, dir);
+        if (voiceEmitter != null && redVoiceClip != null)
+            voiceEmitter.PlayTechniqueLine(redVoiceClip);
+
+        Vector3 dir = ComputeFingerAimDirection(
+            ref _lIndexBase, ref _lIndexTip,
+            "L_indexfinger_A", "L_hand",
+            "L_indexfinger_C_end", "L_indexfinger_C");
+        Vector3 spawnPos = ComputeOrbSpawnPosition(ref _lIndexTip, "L_indexfinger_C_end", "L_indexfinger_C", dir);
 
         GameObject go = redOrbPrefab != null
             ? Instantiate(redOrbPrefab, spawnPos, Quaternion.identity)
@@ -186,7 +238,8 @@ public class SatoruLimitlessLauncher : MonoBehaviour
             redHoleRadiusMeters * _worldScale,
             redRepulsionRadiusMeters * _worldScale,
             redRepulsionAccelerationMetersPerSec2 * _worldScale,
-            redMaxDistanceMeters * _worldScale
+            redMaxDistanceMeters * _worldScale,
+            fingertipBirthRadiusMeters * _worldScale
         );
     }
 

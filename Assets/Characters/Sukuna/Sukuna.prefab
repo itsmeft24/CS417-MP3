@@ -148,6 +148,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1372200882496243462}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 777200004}
   m_SourcePrefab: {fileID: 100100000, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
 --- !u!1 &2822918444414874036 stripped
 GameObject:
@@ -258,9 +261,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SukunaDismantleLauncher
   gestureRecognizer: {fileID: 5152153979322161600}
   sukunaStats: {fileID: 777200001}
+  voiceEmitter: {fileID: 777200004}
   xrCamera: {fileID: 0}
   projectilePrefab: {fileID: 0}
   gridProjectilePrefab: {fileID: 0}
+  dismantleVoiceClip: {fileID: 8300000, guid: 08faa5b9467b3c64f8cfbf5c1887d6db, type: 3}
+  cleaveVoiceClip: {fileID: 8300000, guid: 627dc7ebff52b2c4384a2fb3705104d5, type: 3}
   dismantleCeCost: 5
   slashRecordDuration: 0.08
   spawnForwardOffsetMeters: 0.85
@@ -349,10 +355,28 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SukunaDomainExpansionLauncher
   gestureRecognizer: {fileID: 5152153979322161600}
+  voiceEmitter: {fileID: 777200004}
   domainExpansionPrefab: {fileID: 8782655468497745692, guid: 5ebbb01be4b22394b967a493efaa0903, type: 3}
   xrOriginTransform: {fileID: 0}
   xrCamera: {fileID: 0}
+  ryouikiTenkaiClip: {fileID: 8300000, guid: 4fb14c005cd67f74ca504651925ae55a, type: 3}
+  fukumaMizushiClip: {fileID: 8300000, guid: 3f2aa927938ac1e4d9a8e5e3ca2097b7, type: 3}
   groundY: 0
+--- !u!114 &777200004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2822918444414874036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4f45e432d966b446aacc763cae551d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerVoiceEmitter
+  xrCamera: {fileID: 0}
+  behindHeadOffsetMeters: 0.28
+  volume: 1
 --- !u!95 &8829018063173235060 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}

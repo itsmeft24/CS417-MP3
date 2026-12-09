@@ -13,9 +13,14 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
 {
     [Header("References")]
     public SatoruGestureRecognizer gestureRecognizer;
+    public PlayerVoiceEmitter voiceEmitter;
     public GameObject domainExpansionPrefab;
     public Transform xrOriginTransform;
     public Transform xrCamera;
+
+    [Header("Voice Clips (3D Behind Headset)")]
+    public AudioClip ryouikiTenkaiClip;
+    public AudioClip muryokushoClip;
 
     private bool _domainActive;
 
@@ -23,6 +28,8 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     {
         if (gestureRecognizer == null)
             gestureRecognizer = GetComponent<SatoruGestureRecognizer>();
+        if (voiceEmitter == null)
+            voiceEmitter = GetComponent<PlayerVoiceEmitter>();
 
         if (xrOriginTransform == null)
         {
@@ -61,6 +68,9 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
             xrCamera = gestureRecognizer.xrCamera;
 
         _domainActive = true;
+
+        if (voiceEmitter != null)
+            voiceEmitter.PlayDomainSequence(ryouikiTenkaiClip, muryokushoClip);
 
         // In Satoru's DomainExpansion prefab, Hemisphere/Circle are at (-800,0,0), CasterAnchor is at (-500,0,0),
         // and center is (0,0,0). Align prefab +X with Satoru's horizontal look direction so the black hole &

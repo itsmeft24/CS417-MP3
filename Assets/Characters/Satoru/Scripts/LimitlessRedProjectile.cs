@@ -15,6 +15,9 @@ public class LimitlessRedProjectile : MonoBehaviour
     private Vector3 _travelDirection;
     private float _speed;
     private float _orbRadius;
+    private float _startVisualRadius;
+    private float _expandTimer;
+    private float _expandDuration = 0.14f;
     private float _holeRadius;
     private float _repulsionRadius;
     private float _repulsionAcceleration;
@@ -33,10 +36,14 @@ public class LimitlessRedProjectile : MonoBehaviour
         float holeRadius,
         float repulsionRadius,
         float repulsionAcceleration,
-        float maxDistance)
+        float maxDistance,
+        float startVisualRadius = -1f)
     {
         transform.position = startPosition;
-        transform.localScale = Vector3.one * (orbRadius * 2f);
+        _orbRadius = orbRadius;
+        _startVisualRadius = startVisualRadius > 0f ? Mathf.Min(startVisualRadius, orbRadius) : orbRadius * 0.16f;
+        _expandTimer = 0f;
+        transform.localScale = Vector3.one * (_startVisualRadius * 2f);
 
         _travelDirection = travelDirection.normalized;
         _speed = speed;
@@ -57,6 +64,14 @@ public class LimitlessRedProjectile : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0.00001f)
             return;
+
+        if (_expandTimer < _expandDuration)
+        {
+            _expandTimer += dt;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_expandTimer / _expandDuration));
+            float curR = Mathf.Lerp(_startVisualRadius, _orbRadius, t);
+            transform.localScale = Vector3.one * (curR * 2f);
+        }
 
         Vector3 prevPos = transform.position;
         float step = _speed * dt;

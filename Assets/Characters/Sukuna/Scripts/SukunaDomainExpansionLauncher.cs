@@ -13,9 +13,14 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
 {
     [Header("References")]
     public SukunaGestureRecognizer gestureRecognizer;
+    public PlayerVoiceEmitter voiceEmitter;
     public GameObject domainExpansionPrefab;
     public Transform xrOriginTransform;
     public Transform xrCamera;
+
+    [Header("Voice Clips (3D Behind Headset)")]
+    public AudioClip ryouikiTenkaiClip;
+    public AudioClip fukumaMizushiClip;
 
     [Header("Placement")]
     public float groundY = 0f;
@@ -27,6 +32,8 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
     {
         if (gestureRecognizer == null)
             gestureRecognizer = GetComponent<SukunaGestureRecognizer>();
+        if (voiceEmitter == null)
+            voiceEmitter = GetComponent<PlayerVoiceEmitter>();
 
         if (xrOriginTransform == null)
         {
@@ -80,6 +87,9 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
             xrCamera = gestureRecognizer.xrCamera;
 
         _domainActive = true;
+
+        if (voiceEmitter != null)
+            voiceEmitter.PlayDomainSequence(ryouikiTenkaiClip, fukumaMizushiClip);
 
         // Align shrine forward (+Z) with Sukuna's horizontal look direction
         Vector3 flatFwd = xrCamera != null ? xrCamera.forward : transform.forward;

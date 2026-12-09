@@ -13,6 +13,9 @@ public class LimitlessBlueProjectile : MonoBehaviour
     private float _speed;
     private float _deceleration;
     private float _orbRadius;
+    private float _startVisualRadius;
+    private float _expandTimer;
+    private float _expandDuration = 0.18f;
     private float _attractionRadius;
     private float _pullAcceleration;
     private float _shellDampRate;
@@ -30,15 +33,18 @@ public class LimitlessBlueProjectile : MonoBehaviour
         float attractionRadius,
         float pullAcceleration,
         float shellDampRate,
-        float settledDuration)
+        float settledDuration,
+        float startVisualRadius = -1f)
     {
         transform.position = startPosition;
-        transform.localScale = Vector3.one * (orbRadius * 2f);
+        _orbRadius = orbRadius;
+        _startVisualRadius = startVisualRadius > 0f ? Mathf.Min(startVisualRadius, orbRadius) : orbRadius * 0.16f;
+        _expandTimer = 0f;
+        transform.localScale = Vector3.one * (_startVisualRadius * 2f);
 
         _travelDirection = travelDirection.normalized;
         _speed = initialSpeed;
         _deceleration = Mathf.Max(0.01f, deceleration);
-        _orbRadius = orbRadius;
         _attractionRadius = attractionRadius;
         _pullAcceleration = pullAcceleration;
         _shellDampRate = shellDampRate;
@@ -56,6 +62,15 @@ public class LimitlessBlueProjectile : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0.00001f)
             return;
+
+        // Smoothly grow from compact fingertip birth size to full orb size as it leaves the finger
+        if (_expandTimer < _expandDuration)
+        {
+            _expandTimer += dt;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_expandTimer / _expandDuration));
+            float curR = Mathf.Lerp(_startVisualRadius, _orbRadius, t);
+            transform.localScale = Vector3.one * (curR * 2f);
+        }
 
         if (!_isSettled)
         {

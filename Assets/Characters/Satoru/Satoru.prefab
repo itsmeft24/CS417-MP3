@@ -145,6 +145,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4374966349177780652}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 551727696020acc438a05b91d4e70bce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 500200007}
   m_SourcePrefab: {fileID: 100100000, guid: 551727696020acc438a05b91d4e70bce, type: 3}
 --- !u!1 &919132149519734512 stripped
 GameObject:
@@ -299,11 +302,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SatoruLimitlessLauncher
   gestureRecognizer: {fileID: 500200002}
   playerStats: {fileID: 500200003}
+  voiceEmitter: {fileID: 500200007}
   xrCamera: {fileID: 0}
   blueOrbPrefab: {fileID: 600100001, guid: b1b2c3d4e5f64789901234567890ac28, type: 3}
   redOrbPrefab: {fileID: 600200001, guid: b1b2c3d4e5f64789901234567890ac29, type: 3}
+  blueVoiceClip: {fileID: 8300000, guid: 6feeae0c47294854a9457d32a84e66b4, type: 3}
+  redVoiceClip: {fileID: 8300000, guid: 4f812043e8381a84d98d5b9030b8f3de, type: 3}
   blueCeCost: 10
   redCeCost: 15
+  fingertipForwardOffsetMeters: 0.06
+  fingertipBirthRadiusMeters: 0.08
   spawnForwardOffsetMeters: 0.95
   blueInitialSpeedMetersPerSec: 42
   blueDecelerationMetersPerSec2: 55
@@ -331,6 +339,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SatoruDomainExpansionLauncher
   gestureRecognizer: {fileID: 500200002}
+  voiceEmitter: {fileID: 500200007}
   domainExpansionPrefab: {fileID: 2386459892383615014, guid: 9065ed20d7f20494a9daead0f7f35496, type: 3}
   xrOriginTransform: {fileID: 0}
   xrCamera: {fileID: 0}
+  ryouikiTenkaiClip: {fileID: 8300000, guid: 8201a2d7ccc58cc43b06ac14c45c84bf, type: 3}
+  muryokushoClip: {fileID: 8300000, guid: a63640171d240cb428a247fde53da154, type: 3}
+--- !u!114 &500200007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149519734512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4f45e432d966b446aacc763cae551d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerVoiceEmitter
+  xrCamera: {fileID: 0}
+  behindHeadOffsetMeters: 0.28
+  volume: 1

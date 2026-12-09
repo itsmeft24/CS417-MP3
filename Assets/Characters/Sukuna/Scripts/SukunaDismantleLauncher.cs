@@ -16,11 +16,16 @@ public class SukunaDismantleLauncher : MonoBehaviour
     [Header("References")]
     public SukunaGestureRecognizer gestureRecognizer;
     public SukunaStats sukunaStats;
+    public PlayerVoiceEmitter voiceEmitter;
     public Transform xrCamera;
     [Tooltip("Optional prefab containing DismantleSlashProjectile (e.g. with future particle effects attached). If null, a clean runtime projectile is spawned.")]
     public DismantleSlashProjectile projectilePrefab;
     [Tooltip("Optional prefab containing DismantleGridProjectile for left-hand 3x3 grid Dismantle. If null, a clean runtime grid projectile is spawned.")]
     public DismantleGridProjectile gridProjectilePrefab;
+
+    [Header("Voice Clips (3D Behind Headset)")]
+    public AudioClip dismantleVoiceClip;
+    public AudioClip cleaveVoiceClip;
 
     [Header("Cursed Energy Cost")]
     public float dismantleCeCost = 5f;
@@ -79,6 +84,8 @@ public class SukunaDismantleLauncher : MonoBehaviour
             gestureRecognizer = GetComponent<SukunaGestureRecognizer>();
         if (sukunaStats == null)
             sukunaStats = GetComponent<SukunaStats>();
+        if (voiceEmitter == null)
+            voiceEmitter = GetComponent<PlayerVoiceEmitter>();
 
         if (xrCamera == null)
             xrCamera = gestureRecognizer != null && gestureRecognizer.xrCamera != null
@@ -243,9 +250,12 @@ public class SukunaDismantleLauncher : MonoBehaviour
         Vector3 slashAxisWS = (camRight * lineDir2D.x + camUp * lineDir2D.y).normalized;
         Vector3 spawnPos = xrCamera.position + travelDir * (spawnForwardOffsetMeters * _worldScale);
 
-        // 3. Left hand fires a 3x3 Dismantle grid; right hand fires a single Dismantle slash
+        // 3. Left hand fires a 3x3 Cleave/Dismantle grid (Hachi); right hand fires a single Dismantle slash (Kai)
         if (isLeftHand)
         {
+            if (voiceEmitter != null && cleaveVoiceClip != null)
+                voiceEmitter.PlayTechniqueLine(cleaveVoiceClip);
+
             DismantleGridProjectile gridProj;
             if (gridProjectilePrefab != null)
             {
@@ -270,6 +280,9 @@ public class SukunaDismantleLauncher : MonoBehaviour
             );
             return;
         }
+
+        if (voiceEmitter != null && dismantleVoiceClip != null)
+            voiceEmitter.PlayTechniqueLine(dismantleVoiceClip);
 
         DismantleSlashProjectile proj;
         if (projectilePrefab != null)
