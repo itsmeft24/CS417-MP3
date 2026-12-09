@@ -64,6 +64,11 @@ public class KoGuyController : MonoBehaviour
     private readonly List<Vector3> _pieceCutNormals = new List<Vector3>(12);
     private Vector3 _lastCutCenter;
 
+    // Animation
+    private static readonly int IsRunningHash = Animator.StringToHash("IsRunning");
+    private Animator _animator;
+    private bool _isRunningAnim;
+
     // External Limitless force (Blue attraction / Red repulsion) state
     private Vector3 _externalVelocity;
     private bool _isUnderExternalForce;
@@ -89,6 +94,8 @@ public class KoGuyController : MonoBehaviour
     {
         _homeCenter = transform.position;
         _groundY = transform.position.y;
+        _animator = GetComponentInChildren<Animator>();
+        SetRunningAnimation(false);
         DetectWorldScale();
 
         if (PlayerStats.Active != null)
@@ -104,6 +111,16 @@ public class KoGuyController : MonoBehaviour
         PickNewGrazeTarget();
     }
 
+    private void SetRunningAnimation(bool running)
+    {
+        if (_animator == null || !_animator.isActiveAndEnabled)
+            return;
+        if (_isRunningAnim == running)
+            return;
+        _isRunningAnim = running;
+        _animator.SetBool(IsRunningHash, running);
+    }
+
     public void ConfigureSpawnArea(Vector3 center, float groundY, float worldScale, Transform sukuna)
     {
         _homeCenter = center;
@@ -115,8 +132,8 @@ public class KoGuyController : MonoBehaviour
 
     private void DetectWorldScale()
     {
-        // Infer scale from BodyCube height (~110 units at 100x Shibuya scale)
-        MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>();
+        // Infer scale from renderer bounds height (~110-180 units at 100x Shibuya scale)
+        Renderer[] renderers = GetComponentsInChildren<Renderer>();
         if (renderers.Length > 0)
         {
             Bounds b = renderers[0].bounds;
@@ -143,6 +160,7 @@ public class KoGuyController : MonoBehaviour
 
         if (_isUnderExternalForce)
         {
+            SetRunningAnimation(false);
             UpdateExternalMotion(dt);
             return;
         }
@@ -210,14 +228,8 @@ public class KoGuyController : MonoBehaviour
         OnKilled?.Invoke(this);
         AnyKilled?.Invoke(this);
 
-        // Collect original child meshes and cross-slice them into explosive chunks
-        MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
-        foreach (MeshFilter mf in childFilters)
-        {
-            if (mf == null || mf.sharedMesh == null) continue;
-            _currentPieces.Add(mf.gameObject);
-            _pieceCutNormals.Add(Vector3.zero);
-        }
+        // Collect original child meshes (both static MeshFilters and animated SkinnedMeshRenderers)
+        CollectSliceablePieces();
 
         // Apply 2 quick orthogonal slices through his center so he shatters into visible exploding chunks
         Vector3 center = WorldCenter;
@@ -225,6 +237,47 @@ public class KoGuyController : MonoBehaviour
         SliceCurrentPiecesByPlane(new Plane(transform.right.sqrMagnitude > 0.01f ? transform.right : Vector3.right, center));
 
         ExplodeAllPiecesAndDestroyRoot();
+    }
+
+    private void CollectSliceablePieces()
+    {
+        if (_animator != null)
+            _animator.enabled = false;
+
+        MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
+        foreach (MeshFilter mf in childFilters)
+        {
+            if (mf == null || mf.sharedMesh == null) continue;
+            MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+            if (mr == null || !mr.enabled) continue;
+            _currentPieces.Add(mf.gameObject);
+            _pieceCutNormals.Add(Vector3.zero);
+        }
+
+        SkinnedMeshRenderer[] skinnedRenderers = GetComponentsInChildren<SkinnedMeshRenderer>();
+        foreach (SkinnedMeshRenderer smr in skinnedRenderers)
+        {
+            if (smr == null || !smr.enabled || smr.sharedMesh == null) continue;
+
+            Mesh baked = new Mesh { name = smr.name + "_Baked" };
+            smr.BakeMesh(baked, true);
+            baked.RecalculateBounds();
+
+            GameObject bakedGo = new GameObject(smr.name + "_Sliceable");
+            bakedGo.transform.position = smr.transform.position;
+            bakedGo.transform.rotation = smr.transform.rotation;
+            bakedGo.transform.localScale = Vector3.one;
+
+            MeshFilter bmf = bakedGo.AddComponent<MeshFilter>();
+            bmf.sharedMesh = baked;
+
+            MeshRenderer bmr = bakedGo.AddComponent<MeshRenderer>();
+            bmr.sharedMaterials = smr.sharedMaterials;
+
+            smr.enabled = false;
+            _currentPieces.Add(bakedGo);
+            _pieceCutNormals.Add(Vector3.zero);
+        }
     }
 
     private void SliceCurrentPiecesByPlane(Plane worldPlane)
@@ -315,6 +368,7 @@ public class KoGuyController : MonoBehaviour
     {
         if (_idleTimer > 0f)
         {
+            SetRunningAnimation(false);
             _idleTimer -= dt;
             return;
         }
@@ -325,11 +379,13 @@ public class KoGuyController : MonoBehaviour
 
         if (dist < 0.6f * _worldScale)
         {
+            SetRunningAnimation(false);
             _idleTimer = UnityEngine.Random.Range(minIdleTime, maxIdleTime);
             PickNewGrazeTarget();
             return;
         }
 
+        SetRunningAnimation(true);
         Vector3 moveDir = toTarget / dist;
         Quaternion desiredRot = Quaternion.LookRotation(moveDir, Vector3.up);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, turnSpeedDegPerSec * dt);
@@ -411,19 +467,13 @@ public class KoGuyController : MonoBehaviour
 
         if (!_isDying)
         {
-            // First slash: detach child mesh cubes into sliceable working pieces and start tiny multi-slice window
+            // First slash: detach child meshes (static or baked skinned) into sliceable working pieces
             _isDying = true;
             _sliceWindowTimer = multiSliceWindowSeconds;
             OnKilled?.Invoke(this);
             AnyKilled?.Invoke(this);
 
-            MeshFilter[] childFilters = GetComponentsInChildren<MeshFilter>();
-            foreach (MeshFilter mf in childFilters)
-            {
-                if (mf == null || mf.sharedMesh == null) continue;
-                _currentPieces.Add(mf.gameObject);
-                _pieceCutNormals.Add(Vector3.zero);
-            }
+            CollectSliceablePieces();
         }
 
         // Slice every current piece that intersects the cut plane
