@@ -16,7 +16,8 @@ public enum SettingsChange
     Contrast = 1 << 1,
     Text = 1 << 2,
     Height = 1 << 3,
-    All = Character | Contrast | Text | Height
+    Audio = 1 << 4,
+    All = Character | Contrast | Text | Height | Audio
 }
 
 /// <summary>
@@ -35,6 +36,12 @@ public static class GameSettings
     private const string KeySimplifiedText = Prefix + "SimplifiedText";
     private const string KeyLegibleText = Prefix + "LegibleText";
     private const string KeyHeightOffset = Prefix + "HeightOffsetMeters";
+    private const string KeyMusicVolume = Prefix + "MusicVolume";
+    private const string KeySfxVolume = Prefix + "SfxVolume";
+
+    public const float VolumeStep = 0.05f;
+    private static float _musicVolume = 1f;
+    private static float _sfxVolume = 1f;
 
     private static bool _loaded;
     private static PlayableCharacter _character;
@@ -74,6 +81,45 @@ public static class GameSettings
         set { EnsureLoaded(); if (_legibleText == value) return; _legibleText = value; Raise(SettingsChange.Text); }
     }
 
+    /// <summary>Music volume 0..1 (applied by GameMusicManager).</summary>
+    public static float MusicVolume
+    {
+        get { EnsureLoaded(); return _musicVolume; }
+        set
+        {
+            EnsureLoaded();
+            float v = Mathf.Clamp01(value);
+            if (Mathf.Approximately(_musicVolume, v)) return;
+            _musicVolume = v;
+            Raise(SettingsChange.Audio);
+        }
+    }
+
+    /// <summary>Sound effects volume 0..1: every sound except music (applied through the AudioListener).</summary>
+    public static float SfxVolume
+    {
+        get { EnsureLoaded(); return _sfxVolume; }
+        set
+        {
+            EnsureLoaded();
+            float v = Mathf.Clamp01(value);
+            if (Mathf.Approximately(_sfxVolume, v)) return;
+            _sfxVolume = v;
+            ApplyAudio();
+            Raise(SettingsChange.Audio);
+        }
+    }
+
+    /// <summary>Pushes the sound-effects volume to the AudioListener (music sources ignore it).</summary>
+    public static void ApplyAudio()
+    {
+        EnsureLoaded();
+        AudioListener.volume = _sfxVolume;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void ApplyAudioOnLoad() => ApplyAudio();
+
     /// <summary>Vertical offset (meters) added to the player's tracked eye height.</summary>
     public static float HeightOffsetMeters
     {
@@ -97,6 +143,8 @@ public static class GameSettings
         _simplifiedText = PlayerPrefs.GetInt(KeySimplifiedText, 0) == 1;
         _legibleText = PlayerPrefs.GetInt(KeyLegibleText, 0) == 1;
         _heightOffsetMeters = Mathf.Clamp(PlayerPrefs.GetFloat(KeyHeightOffset, 0f), MinHeightOffsetMeters, MaxHeightOffsetMeters);
+        _musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyMusicVolume, 1f));
+        _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeySfxVolume, 1f));
     }
 
     public static void Save()
@@ -107,6 +155,8 @@ public static class GameSettings
         PlayerPrefs.SetInt(KeySimplifiedText, _simplifiedText ? 1 : 0);
         PlayerPrefs.SetInt(KeyLegibleText, _legibleText ? 1 : 0);
         PlayerPrefs.SetFloat(KeyHeightOffset, _heightOffsetMeters);
+        PlayerPrefs.SetFloat(KeyMusicVolume, _musicVolume);
+        PlayerPrefs.SetFloat(KeySfxVolume, _sfxVolume);
         PlayerPrefs.Save();
     }
 
@@ -118,7 +168,10 @@ public static class GameSettings
         _simplifiedText = false;
         _legibleText = false;
         _heightOffsetMeters = 0f;
-        Raise(SettingsChange.Contrast | SettingsChange.Text | SettingsChange.Height);
+        _musicVolume = 1f;
+        _sfxVolume = 1f;
+        ApplyAudio();
+        Raise(SettingsChange.Contrast | SettingsChange.Text | SettingsChange.Height | SettingsChange.Audio);
     }
 
     private static void Raise(SettingsChange change)

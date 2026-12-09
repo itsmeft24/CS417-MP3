@@ -59,6 +59,10 @@ public class SettingsMenu : MonoBehaviour
     private int _snapFrames;
 
     private VrSlider _heightSlider;
+    private VrSlider _musicSlider;
+    private VrSlider _sfxSlider;
+    private Text _musicValueText;
+    private Text _sfxValueText;
     private Text _heightValueText;
     private Text _eyeHeightText;
     private Text _startLabel;
@@ -224,6 +228,14 @@ public class SettingsMenu : MonoBehaviour
     {
         if ((change & (SettingsChange.Character | SettingsChange.Contrast | SettingsChange.Text)) != 0)
             _dirty = true; // rebuild next frame (never mid-click)
+
+        if ((change & SettingsChange.Audio) != 0)
+        {
+            if (_musicSlider != null) _musicSlider.SetValueWithoutNotify(GameSettings.MusicVolume);
+            if (_sfxSlider != null) _sfxSlider.SetValueWithoutNotify(GameSettings.SfxVolume);
+            if (_musicValueText != null) _musicValueText.text = FormatPercent(GameSettings.MusicVolume);
+            if (_sfxValueText != null) _sfxValueText.text = FormatPercent(GameSettings.SfxVolume);
+        }
 
         if ((change & SettingsChange.Height) != 0)
         {
@@ -404,7 +416,14 @@ public class SettingsMenu : MonoBehaviour
             GameSettings.SimplifiedText, v => GameSettings.SimplifiedText = v) + 14f;
         ry += BuildToggle(root, rx, ry, colW, p, s, "Legible Text",
             "Makes all text larger and easier to read.",
-            GameSettings.LegibleText, v => GameSettings.LegibleText = v);
+            GameSettings.LegibleText, v => GameSettings.LegibleText = v) + 30f;
+
+        // ---- Right column: audio
+        ry += SectionHeader(root, "Audio", rx, ry, colW, p);
+        ry += BuildVolumeRow(root, rx, ry, colW, p, s, "Music",
+            () => GameSettings.MusicVolume, v => GameSettings.MusicVolume = v, out _musicSlider, out _musicValueText) + 16f;
+        ry += BuildVolumeRow(root, rx, ry, colW, p, s, "Sound Effects",
+            () => GameSettings.SfxVolume, v => GameSettings.SfxVolume = v, out _sfxSlider, out _sfxValueText);
 
         y = Mathf.Max(ly, ry) + 28f;
 
@@ -636,6 +655,72 @@ public class SettingsMenu : MonoBehaviour
         BuildButton(parent, "MatchHeight", "Match Character Eye Level", x, y, w, matchH, p, false, 20, MatchCharacterHeight, out _);
         y += matchH;
 
+        return y - startY;
+    }
+
+    private static string FormatPercent(float v01) => Mathf.RoundToInt(v01 * 100f) + "%";
+
+    /// <summary>Title + percentage, then [-] slider [+]. Returns the height used.</summary>
+    private float BuildVolumeRow(Transform parent, float x, float y, float w, UiPalette p, float s,
+        string title, Func<float> getter, Action<float> setter, out VrSlider slider, out Text valueText)
+    {
+        float startY = y;
+        float value = getter();
+
+        float labelH = UiTheme.CreateFittedText(parent, "VolumeLabel_" + title, title, 22, true, p.Text, x, y, w * 0.65f, out _);
+        UiTheme.CreateFittedText(parent, "VolumeValue_" + title, FormatPercent(value), 22, true, p.Text,
+            x + w * 0.65f, y, w * 0.35f, out valueText, TextAnchor.UpperRight);
+        y += labelH + 8f;
+
+        float rowH = Mathf.Round(54f * s);
+        float stepBtnW = rowH;
+        const float gap = 12f;
+        float step = GameSettings.VolumeStep;
+
+        BuildButton(parent, "VolumeMinus_" + title, "-", x, y, stepBtnW, rowH, p, false, 32,
+            () => setter(Mathf.Round((getter() - step) / step) * step), out _);
+        BuildButton(parent, "VolumePlus_" + title, "+", x + w - stepBtnW, y, stepBtnW, rowH, p, false, 32,
+            () => setter(Mathf.Round((getter() + step) / step) * step), out _);
+
+        float sliderX = x + stepBtnW + gap;
+        float sliderW = w - 2f * (stepBtnW + gap);
+        RectTransform sliderRt = UiTheme.CreateRect(parent, "VolumeSlider_" + title);
+        UiTheme.SetTopLeft(sliderRt, sliderX, y, sliderW, rowH);
+
+        float handleW = Mathf.Round(26f * s);
+        float handleH = Mathf.Round(42f * s);
+        float trackH = Mathf.Round(14f * s);
+
+        Image trackImg = UiTheme.CreateImage(sliderRt, "Track", p.SliderTrack);
+        RectTransform track = trackImg.rectTransform;
+        track.anchorMin = new Vector2(0f, 0.5f);
+        track.anchorMax = new Vector2(1f, 0.5f);
+        track.pivot = new Vector2(0.5f, 0.5f);
+        track.sizeDelta = new Vector2(-handleW, trackH);
+        track.anchoredPosition = Vector2.zero;
+        UiTheme.SetOutline(trackImg, p.PanelBorder, p.UseOutlines ? 2f : 0f);
+
+        Image fillImg = UiTheme.CreateImage(track, "Fill", p.SliderFill);
+        Image handleImg = UiTheme.CreateImage(track, "Handle", p.Text);
+        handleImg.rectTransform.sizeDelta = new Vector2(handleW, handleH);
+        UiTheme.SetOutline(handleImg, p.FocusRing, 0f);
+
+        slider = sliderRt.gameObject.AddComponent<VrSlider>();
+        slider.track = track;
+        slider.fill = fillImg.rectTransform;
+        slider.handle = handleImg.rectTransform;
+        slider.trackGraphic = trackImg;
+        slider.handleGraphic = handleImg;
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
+        slider.step = step;
+        slider.handleColor = p.Text;
+        slider.focusRingColor = p.FocusRing;
+        slider.SetValueWithoutNotify(value);
+        slider.onValueChanged = v => setter(v);
+        slider.RefreshVisual();
+
+        y += rowH;
         return y - startY;
     }
 

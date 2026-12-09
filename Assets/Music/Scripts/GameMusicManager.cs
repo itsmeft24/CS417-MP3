@@ -49,6 +49,8 @@ public class GameMusicManager : MonoBehaviour
         src.playOnAwake = false;
         src.loop = loop;
         src.spatialBlend = 0f; // 2D music
+        // Music has its own slider: ignore the AudioListener volume, which is the sound-effects slider.
+        src.ignoreListenerVolume = true;
         src.volume = 0f;
         src.priority = 0;
         return src;
@@ -83,21 +85,22 @@ public class GameMusicManager : MonoBehaviour
         }
 
         bool domainPlaying = _domainTrack != Track.None && !_domainTrackFinished;
-        float step = Time.unscaledDeltaTime / Mathf.Max(0.01f, crossfadeSeconds);
+        float level = volume * GameSettings.MusicVolume; // Settings > Audio > Music
+        float step = Time.unscaledDeltaTime / Mathf.Max(0.01f, crossfadeSeconds) * Mathf.Max(0.05f, volume);
 
         // Domain source fades in/out
-        _domainSource.volume = Mathf.MoveTowards(_domainSource.volume, domainPlaying ? volume : 0f, step * volume);
+        _domainSource.volume = Mathf.MoveTowards(_domainSource.volume, domainPlaying ? level : 0f, step);
         if (!domainPlaying && _domainSource.isPlaying && _domainSource.volume <= 0.001f)
             _domainSource.Stop();
 
         // Base source: fades out and pauses under a domain, resumes where it left off afterwards
-        float baseTarget = domainPlaying ? 0f : volume;
+        float baseTarget = domainPlaying ? 0f : level;
         if (!domainPlaying && baseMusic != null && !_baseSource.isPlaying)
         {
             if (_baseSource.time > 0f) _baseSource.UnPause();
             else _baseSource.Play();
         }
-        _baseSource.volume = Mathf.MoveTowards(_baseSource.volume, baseTarget, step * volume);
+        _baseSource.volume = Mathf.MoveTowards(_baseSource.volume, baseTarget, step);
         if (domainPlaying && _baseSource.isPlaying && _baseSource.volume <= 0.001f)
             _baseSource.Pause();
     }
