@@ -22,6 +22,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
     public float redCeCost = 15f;
 
     [Header("Spawn Offset (Real-World Meters, Auto-Scaled)")]
+    [Tooltip("Forward offset in front of Satoru's index fingertip where Blue/Red spawns (meters).")]
+    public float fingertipForwardOffsetMeters = 0.25f;
+    [Tooltip("Fallback forward offset from camera if fingertip bones are not found (meters).")]
     public float spawnForwardOffsetMeters = 0.95f;
 
     [Header("Blue Tuning (Real-World Meters)")]
@@ -42,6 +45,8 @@ public class SatoruLimitlessLauncher : MonoBehaviour
     public float redRepulsionAccelerationMetersPerSec2 = 42f;
     public float redMaxDistanceMeters = 180f;
 
+    private Transform _lIndexTip;
+    private Transform _rIndexTip;
     private float _worldScale = 1f;
 
     private void Awake()
@@ -56,7 +61,7 @@ public class SatoruLimitlessLauncher : MonoBehaviour
                 ? gestureRecognizer.xrCamera
                 : (Camera.main != null ? Camera.main.transform : null);
 
-        DetectWorldScale();
+        ResolveBonesAndScale();
     }
 
     private void OnEnable()
@@ -77,17 +82,43 @@ public class SatoruLimitlessLauncher : MonoBehaviour
         }
     }
 
-    private void DetectWorldScale()
+    private Transform FindBone(string exactName, string fallbackName = null)
     {
         foreach (Transform t in GetComponentsInChildren<Transform>(true))
         {
-            if (string.Equals(t.name, "head", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(t.name, exactName, StringComparison.OrdinalIgnoreCase))
+                return t;
+        }
+        if (!string.IsNullOrEmpty(fallbackName))
+        {
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
             {
-                float headHeight = t.position.y - transform.position.y;
-                _worldScale = headHeight > 20f ? (headHeight / 1.56f) : 1f;
-                return;
+                if (string.Equals(t.name, fallbackName, StringComparison.OrdinalIgnoreCase))
+                    return t;
             }
         }
+        return null;
+    }
+
+    private void ResolveBonesAndScale()
+    {
+        _lIndexTip = FindBone("L_indexfinger_C_end", "L_indexfinger_C");
+        _rIndexTip = FindBone("R_indexfinger_C_end", "R_indexfinger_C");
+
+        Transform head = FindBone("head");
+        if (head != null)
+        {
+            float headHeight = head.position.y - transform.position.y;
+            _worldScale = headHeight > 20f ? (headHeight / 1.56f) : 1f;
+        }
+    }
+
+    private Vector3 ComputeOrbSpawnPosition(Transform fingertip, Vector3 travelDir)
+    {
+        if (fingertip != null)
+            return fingertip.position + travelDir * (fingertipForwardOffsetMeters * _worldScale);
+
+        return xrCamera.position + travelDir * (spawnForwardOffsetMeters * _worldScale);
     }
 
     private void LaunchBlue()
@@ -102,7 +133,7 @@ public class SatoruLimitlessLauncher : MonoBehaviour
             return;
 
         Vector3 dir = xrCamera.forward.normalized;
-        Vector3 spawnPos = xrCamera.position + dir * (spawnForwardOffsetMeters * _worldScale);
+        Vector3 spawnPos = ComputeOrbSpawnPosition(_rIndexTip, dir);
 
         GameObject go = blueOrbPrefab != null
             ? Instantiate(blueOrbPrefab, spawnPos, Quaternion.identity)
@@ -137,7 +168,7 @@ public class SatoruLimitlessLauncher : MonoBehaviour
             return;
 
         Vector3 dir = xrCamera.forward.normalized;
-        Vector3 spawnPos = xrCamera.position + dir * (spawnForwardOffsetMeters * _worldScale);
+        Vector3 spawnPos = ComputeOrbSpawnPosition(_lIndexTip, dir);
 
         GameObject go = redOrbPrefab != null
             ? Instantiate(redOrbPrefab, spawnPos, Quaternion.identity)

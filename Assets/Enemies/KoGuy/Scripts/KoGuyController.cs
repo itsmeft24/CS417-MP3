@@ -295,7 +295,8 @@ public class KoGuyController : MonoBehaviour
             if (smr == null || !smr.enabled || smr.sharedMesh == null) continue;
 
             Mesh baked = new Mesh { name = smr.name + "_Baked" };
-            smr.BakeMesh(baked, true);
+            // useScale: false preserves the FBX's 100x skeleton world-space size when placed at scale (1,1,1)
+            smr.BakeMesh(baked, false);
             baked.RecalculateBounds();
 
             GameObject bakedGo = new GameObject(smr.name + "_Sliceable");

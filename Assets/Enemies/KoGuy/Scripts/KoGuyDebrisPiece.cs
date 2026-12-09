@@ -11,21 +11,19 @@ public class KoGuyDebrisPiece : MonoBehaviour
     private Vector3 _angularVelocityDeg;
     private float _gravity;
     private float _groundY;
-    private float _halfExtentY;
     private float _despawnDelayAfterLand;
     private bool _launched;
     private bool _landed;
     private float _landedTimer;
     private float _totalTimer;
+    private MeshRenderer _mr;
 
     public void PrepareForExplosion(float groundY, float worldScale, float despawnDelayAfterLand = 1.0f)
     {
         _groundY = groundY;
         _gravity = 9.81f * worldScale;
         _despawnDelayAfterLand = despawnDelayAfterLand;
-
-        MeshRenderer mr = GetComponent<MeshRenderer>();
-        _halfExtentY = mr != null ? Mathf.Max(5f, mr.bounds.extents.y * 0.65f) : (0.25f * worldScale);
+        _mr = GetComponent<MeshRenderer>();
     }
 
     public void Launch(Vector3 initialVelocity, Vector3 angularVelocityDeg)
@@ -54,14 +52,19 @@ public class KoGuyDebrisPiece : MonoBehaviour
         {
             _velocity.y -= _gravity * dt;
             transform.position += _velocity * dt;
-            transform.Rotate(_angularVelocityDeg * dt, Space.World);
 
-            float floorLimit = _groundY + _halfExtentY;
-            if (transform.position.y <= floorLimit)
+            // Rotate around the chunk's actual visual center (baked skinned meshes have their pivot at the feet)
+            Vector3 rotAxis = _angularVelocityDeg.sqrMagnitude > 0.001f ? _angularVelocityDeg.normalized : Vector3.right;
+            float rotAngle = _angularVelocityDeg.magnitude * dt;
+            if (_mr != null)
+                transform.RotateAround(_mr.bounds.center, rotAxis, rotAngle);
+            else
+                transform.Rotate(_angularVelocityDeg * dt, Space.World);
+
+            float lowestY = _mr != null ? _mr.bounds.min.y : transform.position.y;
+            if (lowestY <= _groundY)
             {
-                Vector3 pos = transform.position;
-                pos.y = floorLimit;
-                transform.position = pos;
+                transform.position += Vector3.up * (_groundY - lowestY);
 
                 // Small bounce if hitting fast, otherwise settle on ground
                 if (Mathf.Abs(_velocity.y) > _gravity * 0.18f)

@@ -50,6 +50,7 @@ public class SatoruDomainExpansionController : MonoBehaviour
     private MaterialPropertyBlock _barrierMpb;
     private MaterialPropertyBlock _hemisphereMpb;
     private MaterialPropertyBlock _circleMpb;
+    private bool _worldHidden;
 
     private static readonly int OriginDirId = Shader.PropertyToID("_OriginDir");
     private static readonly int ExpandProgressId = Shader.PropertyToID("_ExpandProgress");
@@ -101,6 +102,46 @@ public class SatoruDomainExpansionController : MonoBehaviour
         _elapsedTime += Time.deltaTime;
         EvaluateAtTime(_elapsedTime);
         FreezeKoGuysInsideBarrier();
+
+        // Once the expanding white circle engulfs the sphere, turn the entire Shibuya landscape & floor invisible
+        if (!_worldHidden && _elapsedTime >= Mathf.Max(0.01f, whiteExpandDuration))
+        {
+            HideWorldLandscapeAndFloor();
+        }
+    }
+
+    private void HideWorldLandscapeAndFloor()
+    {
+        _worldHidden = true;
+
+        // Disable all renderers under MAP_15 (buildings, roads, ground/floor, props) while keeping colliders intact
+        GameObject mapRoot = GameObject.Find("MAP_15");
+        if (mapRoot != null)
+        {
+            Renderer[] renderers = mapRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                    renderers[i].enabled = false;
+            }
+        }
+
+        // Also hide any detached/sliced building fragments and rubble chunks currently in the world
+        var buildings = ShibuyaSliceableBuilding.ActiveBuildings;
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            if (buildings[i] == null) continue;
+            Renderer r = buildings[i].GetComponent<Renderer>();
+            if (r != null) r.enabled = false;
+        }
+
+        var chunks = HeavySlicedChunk.ActiveChunks;
+        for (int i = 0; i < chunks.Count; i++)
+        {
+            if (chunks[i] == null) continue;
+            Renderer r = chunks[i].GetComponent<Renderer>();
+            if (r != null) r.enabled = false;
+        }
     }
 
     private void FreezeKoGuysInsideBarrier()
