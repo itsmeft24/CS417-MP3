@@ -81,12 +81,14 @@ public class KoGuyController : MonoBehaviour
     private Animator _animator;
     private bool _isRunningAnim;
 
-    // External Limitless force (Blue attraction / Red repulsion) state
+    // External Limitless force (Blue attraction / Red repulsion) & Unlimited Void freeze state
     private Vector3 _externalVelocity;
     private bool _isUnderExternalForce;
     private bool _receivedForceThisFrame;
+    private bool _isFrozenInVoid;
 
     public bool IsAlive => !_isDying;
+    public bool IsFrozenInVoid => _isFrozenInVoid;
     public bool CanBeSliced => !_isDying || _sliceWindowTimer > 0f;
     public float WorldHitRadius => hitRadiusMeters * _worldScale;
     public Vector3 WorldCenter => transform.position + Vector3.up * (0.95f * _worldScale);
@@ -170,6 +172,9 @@ public class KoGuyController : MonoBehaviour
             return;
         }
 
+        if (_isFrozenInVoid)
+            return;
+
         if (_isUnderExternalForce)
         {
             SetRunningAnimation(false);
@@ -179,6 +184,23 @@ public class KoGuyController : MonoBehaviour
 
         UpdateGrazing(dt);
         UpdateShooting(dt);
+    }
+
+    /// <summary>
+    /// Instantly freezes this Ko-Guy in place when caught inside Satoru Gojo's Unlimited Void barrier.
+    /// </summary>
+    public void FreezeInUnlimitedVoid()
+    {
+        if (_isDying || _isFrozenInVoid)
+            return;
+
+        _isFrozenInVoid = true;
+        _isUnderExternalForce = false;
+        _receivedForceThisFrame = false;
+        _externalVelocity = Vector3.zero;
+
+        if (_animator != null)
+            _animator.speed = 0f;
     }
 
     /// <summary>

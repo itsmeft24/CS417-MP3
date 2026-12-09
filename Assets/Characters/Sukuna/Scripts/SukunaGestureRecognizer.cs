@@ -45,6 +45,9 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
     public FlickDirection rightFlickState = FlickDirection.None;
 
     public event Action<bool, FlickDirection> OnDismantleFlick;
+    public event Action OnMalevolentShrineCast;
+
+    private bool _wasMalevolentShrine;
 
     private Transform _lMiddleKnuckle, _rMiddleKnuckle;
     private Transform _lIndexTip, _rIndexTip;
@@ -118,8 +121,15 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
             _rightFlick.Reset();
             leftFlickState = FlickDirection.None;
             rightFlickState = FlickDirection.None;
+
+            if (!_wasMalevolentShrine)
+            {
+                _wasMalevolentShrine = true;
+                OnMalevolentShrineCast?.Invoke();
+            }
             return;
         }
+        _wasMalevolentShrine = false;
 
         // 2. Per-hand states (shared Fist + Sukuna-only Dismantle)
         leftHandState = EvaluateSingleHandState(lGrip, lTrigPressed, lFacePressed);

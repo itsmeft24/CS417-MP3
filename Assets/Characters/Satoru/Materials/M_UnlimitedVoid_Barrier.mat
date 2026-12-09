@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_UnlimitedVoid_Barrier
+  m_Shader: {fileID: 4800000, guid: b1b2c3d4e5f64789901234567890ac31, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2990
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ExpandCircleTex:
+        m_Texture: {fileID: 2800000, guid: 0fe3ea160874fa943928494306c5450b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NebulaTex:
+        m_Texture: {fileID: 2800000, guid: 6e0909e94c5a2704e84625849f6a1f0e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ExpandEdgeSoftness: 0.045
+    - _ExpandProgress: 1
+    - _NebulaFade: 1
+    - _OverallAlpha: 1
+    - _ScrollOffset: 0
+    m_Colors:
+    - _NebulaTint: {r: 1, g: 1, b: 1, a: 1}
+    - _OriginDir: {r: -1, g: 0, b: 0, a: 0}
+    - _WhiteColor: {r: 1.6, g: 1.7, b: 2, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

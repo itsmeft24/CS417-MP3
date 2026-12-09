@@ -16,7 +16,8 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
     {
         None,
         Fist,
-        LimitlessReady
+        LimitlessReady,
+        UnlimitedVoid
     }
 
     [Header("Limitless Upward Wrist Flick Detection")]
@@ -24,6 +25,12 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
     public float flickSpeedThreshold = 3.0f;
     public float flickCooldown = 0.35f;
     public float flickDisplayDuration = 0.75f;
+
+    [Header("Unlimited Void (Domain Expansion) Thresholds")]
+    [Tooltip("Maximum distance below eye/camera height (meters) that the right hand can be and still count as raised.")]
+    public float unlimitedVoidMaxBelowEyeMeters = 0.28f;
+    [Tooltip("Minimum upward alignment (dot with world Up) of the right index finger pointing up.")]
+    [Range(-1f, 1f)] public float unlimitedVoidMinUpDot = 0.25f;
 
     [Header("Live Output (Read-Only)")]
     public HandGestureState leftHandState = HandGestureState.None;
@@ -36,6 +43,12 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
 
     /// <summary>Fired when Satoru flicks his left wrist upward in LimitlessReady state.</summary>
     public event Action OnRedFlick;
+
+    /// <summary>Fired when Satoru performs the Unlimited Void Domain Expansion gesture with his right hand.</summary>
+    public event Action OnUnlimitedVoidCast;
+
+    private Transform _rIndexTip;
+    private bool _wasUnlimitedVoid;
 
     private struct UpFlickTracker
     {
@@ -57,25 +70,74 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
     private UpFlickTracker _leftFlick;
     private UpFlickTracker _rightFlick;
 
+    protected override void ResolveSkeletonBones()
+    {
+        base.ResolveSkeletonBones();
+        _rIndexTip = FindBone("R_indexfinger_C_end", "R_indexfinger_C");
+    }
+
     protected override void EvaluateGestures()
     {
         bool lGrip = IsGripPressed(_leftIn);
         bool rGrip = IsGripPressed(_rightIn);
         bool lTrig = IsTriggerPressed(_leftIn);
         bool rTrig = IsTriggerPressed(_rightIn);
+        bool rTrigTouched = IsTriggerTouched(_rightIn);
         bool lFace = IsFacePressed(_leftIn);
         bool rFace = IsFacePressed(_rightIn);
         bool lTouch = IsFaceOrStickTouched(_leftIn);
         bool rTouch = IsFaceOrStickTouched(_rightIn);
+        bool rStickTouched = IsStickTouched(_rightIn);
 
         leftHandState = EvaluateHandState(lGrip, lTrig, lFace, lTouch);
-        rightHandState = EvaluateHandState(rGrip, rTrig, rFace, rTouch);
+
+        // Unlimited Void: right hand raised up, grip pressed, trigger NOT touched, right stick touched (index finger pointing up)
+        bool isUnlimitedVoid =
+            rGrip &&
+            !rTrig && !rTrigTouched &&
+            rStickTouched &&
+            CheckRightHandRaisedPointingUp();
+
+        if (isUnlimitedVoid)
+        {
+            rightHandState = HandGestureState.UnlimitedVoid;
+            rightLastTechnique = "Unlimited Void";
+            _rightFlick.Reset();
+            if (!_wasUnlimitedVoid)
+            {
+                _wasUnlimitedVoid = true;
+                OnUnlimitedVoidCast?.Invoke();
+            }
+        }
+        else
+        {
+            _wasUnlimitedVoid = false;
+            rightHandState = EvaluateHandState(rGrip, rTrig, rFace, rTouch);
+            rightLastTechnique = UpdateUpwardFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
+        }
 
         SetFistStates(leftHandState == HandGestureState.Fist, rightHandState == HandGestureState.Fist);
 
-        // Left hand upward flick -> Red; Right hand upward flick -> Blue
+        // Left hand upward flick -> Red
         leftLastTechnique = UpdateUpwardFlick(true, leftHandState, _lHand, new Vector3(-1f, 0f, 0f), ref _leftFlick);
-        rightLastTechnique = UpdateUpwardFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
+    }
+
+    private bool CheckRightHandRaisedPointingUp()
+    {
+        if (_rHand == null || xrCamera == null)
+            return false;
+
+        // Right hand must be raised up near/above shoulder-to-eye level
+        float minY = xrCamera.position.y - unlimitedVoidMaxBelowEyeMeters * _worldScale;
+        if (_rHand.position.y < minY)
+            return false;
+
+        // Check index finger pointing roughly upward
+        Vector3 fingerDir = _rIndexTip != null
+            ? (_rIndexTip.position - _rHand.position).normalized
+            : _rHand.TransformDirection(Vector3.right).normalized;
+
+        return Vector3.Dot(fingerDir, Vector3.up) >= unlimitedVoidMinUpDot;
     }
 
     private static HandGestureState EvaluateHandState(bool gripPressed, bool triggerPressed, bool facePressed, bool faceOrStickTouched)

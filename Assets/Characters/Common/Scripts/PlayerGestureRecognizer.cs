@@ -44,11 +44,12 @@ public class PlayerGestureRecognizer : MonoBehaviour
         public InputAction GripPress;
         public InputAction FacePress;
         public InputAction FaceOrStickTouch;
+        public InputAction StickTouch;
         public InputAction StickClick;
 
         public void SetEnabled(bool enable)
         {
-            InputAction[] arr = { Trigger, TriggerTouch, Grip, GripPress, FacePress, FaceOrStickTouch, StickClick };
+            InputAction[] arr = { Trigger, TriggerTouch, Grip, GripPress, FacePress, FaceOrStickTouch, StickTouch, StickClick };
             foreach (var a in arr)
             {
                 if (a == null) continue;
@@ -65,6 +66,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
             GripPress?.Dispose();
             FacePress?.Dispose();
             FaceOrStickTouch?.Dispose();
+            StickTouch?.Dispose();
             StickClick?.Dispose();
         }
     }
@@ -117,6 +119,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
             GripPress = new InputAction($"{handTag}_GripPress", InputActionType.Value, $"<XRController>{{{handTag}}}/gripPressed"),
             FacePress = new InputAction($"{handTag}_FacePress", InputActionType.Value),
             FaceOrStickTouch = new InputAction($"{handTag}_FaceStickTouch", InputActionType.Value),
+            StickTouch = new InputAction($"{handTag}_StickTouch", InputActionType.Value, $"<XRController>{{{handTag}}}/thumbstickTouched"),
             StickClick = new InputAction($"{handTag}_StickClick", InputActionType.Value, $"<XRController>{{{handTag}}}/thumbstickClicked")
         };
 
@@ -315,5 +318,12 @@ public class PlayerGestureRecognizer : MonoBehaviour
         bool touch = hi.FaceOrStickTouch != null && hi.FaceOrStickTouch.ReadValue<float>() > 0.5f;
         bool stickClick = hi.StickClick != null && hi.StickClick.ReadValue<float>() > 0.5f;
         return touch || stickClick;
+    }
+
+    protected static bool IsStickTouched(HandInputs hi)
+    {
+        bool touch = hi.StickTouch != null && hi.StickTouch.ReadValue<float>() > 0.5f;
+        bool click = hi.StickClick != null && hi.StickClick.ReadValue<float>() > 0.5f;
+        return touch || click;
     }
 }

@@ -145,6 +145,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
       insertIndex: -1
       addedObject: {fileID: 777200003}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1372200882496243462}
   m_SourcePrefab: {fileID: 100100000, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
 --- !u!1 &2822918444414874036 stripped
 GameObject:
@@ -228,6 +231,8 @@ MonoBehaviour:
   anchorToLeftElbow: 1
   elbowOffsetMeters: {x: -0.18, y: 0.14, z: 0.08}
   canvasScaleMeters: 0.0007
+  isLeftFist: 0
+  isRightFist: 0
   knuckleTouchDistanceMeters: 0.13
   indexTipTouchDistanceMeters: 0.13
   thumbTouchDistanceMeters: 0.13
@@ -255,6 +260,7 @@ MonoBehaviour:
   sukunaStats: {fileID: 777200001}
   xrCamera: {fileID: 0}
   projectilePrefab: {fileID: 0}
+  gridProjectilePrefab: {fileID: 0}
   dismantleCeCost: 5
   slashRecordDuration: 0.08
   spawnForwardOffsetMeters: 0.85
@@ -264,6 +270,8 @@ MonoBehaviour:
   lineWidthMeters: 0.045
   maxDistanceMeters: 400
   slashColor: {r: 4.5, g: 0.12, b: 0.12, a: 1}
+  gridInitialSizeMeters: 1.8
+  gridSizeGrowthMetersPerSec: 22
 --- !u!114 &777200001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -281,6 +289,9 @@ MonoBehaviour:
   maxCursedEnergy: 100
   cursedEnergy: 100
   ceFullRegenSeconds: 5
+  maxCombo: 100
+  comboPerHit: 10
+  combo: 0
 --- !u!114 &777200002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -302,6 +313,8 @@ MonoBehaviour:
   damageSliverDuration: 0.32
   healthShakeDuration: 0.24
   healthShakeAmplitudePx: 7
+  comboSmoothSpeed: 14
+  comboResetDuration: 0.45
 --- !u!114 &777200003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -323,6 +336,23 @@ MonoBehaviour:
   collisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &1372200882496243462
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2822918444414874036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 887fa829816737a40ac01a696b1191e3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SukunaDomainExpansionLauncher
+  gestureRecognizer: {fileID: 5152153979322161600}
+  domainExpansionPrefab: {fileID: 8782655468497745692, guid: 5ebbb01be4b22394b967a493efaa0903, type: 3}
+  xrOriginTransform: {fileID: 0}
+  xrCamera: {fileID: 0}
+  groundY: 0
 --- !u!95 &8829018063173235060 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 91178b5d408386546ad52f8a5f2bf628, type: 3}
