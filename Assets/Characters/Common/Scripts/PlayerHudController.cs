@@ -3,7 +3,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Shared persistent lower-left VR HUD for any playable character (Sukuna, Satoru, etc.).
-/// Displays Cursed Energy (smooth cyan bar) and Health (green bar with red damage sliver & shake).
+/// Displays Cursed Energy (smooth cyan bar), Health (green bar with red damage sliver & shake) and
+/// Combo (orange bar that grows with each landed hit, pulses when full, and shatters back to zero on damage).
 /// </summary>
 [DisallowMultipleComponent]
 public class PlayerHudController : MonoBehaviour
@@ -22,6 +23,9 @@ public class PlayerHudController : MonoBehaviour
     public float damageSliverDuration = 0.32f;
     public float healthShakeDuration = 0.24f;
     public float healthShakeAmplitudePx = 7f;
+    public float comboSmoothSpeed = 14f;
+    [Tooltip("Seconds for the lost-combo sliver to drain after taking damage.")]
+    public float comboResetDuration = 0.45f;
 
     private Canvas _hudCanvas;
     private SlantedBarGraphic _ceFillBar;
@@ -37,6 +41,22 @@ public class PlayerHudController : MonoBehaviour
     private Text _healthLabel;
     private SlantedBarGraphic _ceTrack;
     private SlantedBarGraphic _healthTrack;
+
+    // Combo bar
+    private Text _comboLabel;
+    private Text _comboCountText;
+    private SlantedBarGraphic _comboTrack;
+    private SlantedBarGraphic _comboFill;
+    private SlantedBarGraphic _comboLostSliver;
+    private RectTransform _comboGroupRect;
+    private Vector2 _comboBasePos;
+    private float _displayedCombo01;
+    private float _comboLostFrom01;
+    private float _comboLostTimer;
+    private float _comboShakeTimer;
+    private float _comboPopTimer;
+    private int _shownComboHits = -1;
+    private bool _shownComboFull;
 
     private float _displayedCe01 = 1f;
     private float _sliverStart01;
@@ -61,7 +81,11 @@ public class PlayerHudController : MonoBehaviour
     protected virtual void OnEnable()
     {
         if (stats != null)
+        {
             stats.OnHealthDamaged += HandleHealthDamaged;
+            stats.OnComboChanged += HandleComboChanged;
+            stats.OnComboReset += HandleComboReset;
+        }
         GameSettings.Changed += HandleSettingsChanged;
         ApplyAccessibilityTheme();
     }
@@ -69,7 +93,11 @@ public class PlayerHudController : MonoBehaviour
     protected virtual void OnDisable()
     {
         if (stats != null)
+        {
             stats.OnHealthDamaged -= HandleHealthDamaged;
+            stats.OnComboChanged -= HandleComboChanged;
+            stats.OnComboReset -= HandleComboReset;
+        }
         GameSettings.Changed -= HandleSettingsChanged;
     }
 
@@ -80,6 +108,8 @@ public class PlayerHudController : MonoBehaviour
             _displayedCe01 = stats.CursedEnergyNormalized;
             if (_ceFillBar != null) _ceFillBar.SetRange(0f, _displayedCe01);
             if (_healthFillBar != null) _healthFillBar.SetRange(0f, stats.HealthNormalized);
+            _displayedCombo01 = stats.ComboNormalized;
+            if (_comboFill != null) _comboFill.SetRange(0f, _displayedCombo01);
         }
     }
 
@@ -100,7 +130,7 @@ public class PlayerHudController : MonoBehaviour
 
         RectTransform canvasRect = canvasGo.GetComponent<RectTransform>();
         _canvasRect = canvasRect;
-        canvasRect.sizeDelta = new Vector2(360f, 152f);
+        canvasRect.sizeDelta = new Vector2(360f, 204f);
         canvasRect.localScale = Vector3.one * hudScaleMetersPerPixel;
 
         GameObject panelGo = new GameObject("HUD_Panel");
@@ -138,6 +168,21 @@ public class PlayerHudController : MonoBehaviour
         _healthFillBar.SetRange(0f, 1f);
         _healthDamageSliver = CreateSlantedGraphic(hpGroupGo.transform, "Health_DamageSliver", new Color(1.0f, 0.18f, 0.18f, 0.58f), -10f);
         _healthDamageSliver.SetRange(0f, 0f);
+
+        // --- COMBO (below health) ---
+        _comboLabel = CreateLabel(panelGo.transform, "Combo_Label", "COMBO", font, 20, new Vector2(18f, -144f), new Vector2(200f, 26f));
+        _comboCountText = CreateLabel(panelGo.transform, "Combo_Count", "", font, 20, new Vector2(142f, -144f), new Vector2(200f, 26f));
+        _comboCountText.alignment = TextAnchor.MiddleRight;
+
+        GameObject comboGroupGo = CreateBarContainer(panelGo.transform, "Combo_BarGroup", new Vector2(18f, -172f), new Vector2(324f, 18f));
+        _comboGroupRect = comboGroupGo.GetComponent<RectTransform>();
+        _comboBasePos = _comboGroupRect.anchoredPosition;
+        _comboTrack = CreateSlantedGraphic(comboGroupGo.transform, "Combo_Track", new Color(0.42f, 0.18f, 0.04f, 1f), -7f);
+        _comboTrack.SetRange(0f, 1f);
+        _comboFill = CreateSlantedGraphic(comboGroupGo.transform, "Combo_Fill", new Color(1f, 0.54f, 0.12f, 1f), -7f);
+        _comboFill.SetRange(0f, 0f);
+        _comboLostSliver = CreateSlantedGraphic(comboGroupGo.transform, "Combo_LostSliver", new Color(1f, 0.18f, 0.18f, 0.7f), -7f);
+        _comboLostSliver.SetRange(0f, 0f);
     }
 
     private static Text CreateLabel(Transform parent, string name, string content, Font font, int fontSize, Vector2 topLeftPos, Vector2 size)
@@ -167,7 +212,7 @@ public class PlayerHudController : MonoBehaviour
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
-        RectTransform rt = go.GetComponent<RectTransform>();
+        RectTransform rt = go.AddComponent<RectTransform>(); // a plain GameObject has no RectTransform until one is added
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
@@ -222,6 +267,18 @@ public class PlayerHudController : MonoBehaviour
 
         StyleLabel(_ceLabel, "Cursed Energy", 20, hc);
         StyleLabel(_healthLabel, "Health", 30, hc);
+        StyleLabel(_comboLabel, "Combo", 20, hc);
+        if (_comboCountText != null)
+        {
+            _comboCountText.fontSize = UiTheme.FontSize(20);
+            _comboCountText.fontStyle = GameSettings.SimplifiedText ? FontStyle.Bold : FontStyle.BoldAndItalic;
+            UiTheme.SetOutline(_comboCountText, Color.black, hc ? 1.5f : 0f);
+        }
+        if (_comboTrack != null)
+            _comboTrack.color = hc ? new Color(0.20f, 0.08f, 0.0f, 1f) : new Color(0.42f, 0.18f, 0.04f, 1f);
+        if (_comboLostSliver != null)
+            _comboLostSliver.color = hc ? new Color(1f, 0.1f, 0.1f, 0.9f) : new Color(1f, 0.18f, 0.18f, 0.7f);
+        _shownComboHits = -1; // force label refresh
 
         if (_canvasRect != null)
         {
@@ -239,6 +296,89 @@ public class PlayerHudController : MonoBehaviour
         label.fontStyle = GameSettings.SimplifiedText ? FontStyle.Bold : FontStyle.BoldAndItalic;
         label.color = Color.white;
         UiTheme.SetOutline(label, Color.black, highContrast ? 1.5f : 0f);
+    }
+
+    private void HandleComboChanged(float combo, float max)
+    {
+        if (max > 0f && combo / max > _displayedCombo01 + 0.0001f)
+            _comboPopTimer = 0.18f; // small "pop" on every hit
+    }
+
+    private void HandleComboReset(float lostCombo, int hitsLost)
+    {
+        if (lostCombo <= 0f) return;
+        // Red sliver drains from the old fill back to zero while the bar shakes.
+        _comboLostFrom01 = Mathf.Max(_displayedCombo01, stats != null && stats.maxCombo > 0f ? lostCombo / stats.maxCombo : 0f);
+        _comboLostTimer = comboResetDuration;
+        _comboShakeTimer = healthShakeDuration;
+        _displayedCombo01 = 0f;
+        if (_comboFill != null) _comboFill.SetRange(0f, 0f);
+    }
+
+    private void UpdateCombo(float dt)
+    {
+        if (_comboFill == null || stats == null)
+            return;
+
+        bool hc = GameSettings.HighContrast;
+        float target = stats.ComboNormalized;
+        float k = 1f - Mathf.Exp(-comboSmoothSpeed * dt);
+        _displayedCombo01 = target < _displayedCombo01 ? target : Mathf.Lerp(_displayedCombo01, target, k);
+        _comboFill.SetRange(0f, _displayedCombo01);
+
+        // Fill color: orange normally, pulsing toward bright gold when full (ability ready).
+        Color baseFill = hc ? new Color(1f, 0.6f, 0.1f, 1f) : new Color(1f, 0.54f, 0.12f, 1f);
+        Color readyFill = hc ? UiTheme.HighContrastYellow : new Color(1f, 0.88f, 0.35f, 1f);
+        bool full = stats.IsComboFull;
+        float pulse = full ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f) : 0f;
+        _comboFill.color = Color.Lerp(baseFill, readyFill, full ? 0.4f + 0.6f * pulse : 0f);
+
+        // Hit counter / READY label
+        if (_comboCountText != null && (stats.ComboHits != _shownComboHits || full != _shownComboFull))
+        {
+            _shownComboHits = stats.ComboHits;
+            _shownComboFull = full;
+            string hits = stats.ComboHits > 0 ? $"x{stats.ComboHits}" : "";
+            _comboCountText.text = full ? (hits + "  " + UiTheme.Caps("Ready")).Trim() : hits;
+            _comboCountText.color = full ? readyFill : Color.white;
+        }
+
+        // Lost-combo sliver drain
+        if (_comboLostSliver != null)
+        {
+            if (_comboLostTimer > 0f)
+            {
+                _comboLostTimer -= dt;
+                float t = 1f - Mathf.Clamp01(_comboLostTimer / Mathf.Max(0.001f, comboResetDuration));
+                float eased = 1f - (1f - t) * (1f - t);
+                _comboLostSliver.SetRange(0f, Mathf.Lerp(_comboLostFrom01, 0f, eased));
+            }
+            else
+            {
+                _comboLostSliver.SetRange(0f, 0f);
+            }
+        }
+
+        // Shake on reset, pop on hit
+        if (_comboGroupRect != null)
+        {
+            Vector2 offset = Vector2.zero;
+            if (_comboShakeTimer > 0f)
+            {
+                _comboShakeTimer -= dt;
+                float amp = healthShakeAmplitudePx * Mathf.Clamp01(_comboShakeTimer / Mathf.Max(0.001f, healthShakeDuration));
+                offset = new Vector2(Mathf.Sin(Time.time * 85f) * amp, Mathf.Cos(Time.time * 110f) * amp * 0.65f);
+            }
+            _comboGroupRect.anchoredPosition = _comboBasePos + offset;
+
+            float scale = 1f;
+            if (_comboPopTimer > 0f)
+            {
+                _comboPopTimer -= dt;
+                scale = 1f + 0.08f * Mathf.Clamp01(_comboPopTimer / 0.18f);
+            }
+            _comboGroupRect.localScale = new Vector3(1f, scale, 1f);
+        }
     }
 
     private void HandleHealthDamaged(float oldHealth, float newHealth, float maxHealth)
@@ -266,6 +406,8 @@ public class PlayerHudController : MonoBehaviour
             return;
 
         float dt = Time.deltaTime;
+
+        UpdateCombo(dt);
 
         float targetCe01 = stats.CursedEnergyNormalized;
         float ceLerp = 1f - Mathf.Exp(-ceSmoothSpeed * dt);

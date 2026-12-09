@@ -45,8 +45,20 @@ public class KoGuyController : MonoBehaviour
     /// <summary>Fired when any Ko-Guy is killed (for achievements / tutorials).</summary>
     public static event Action<KoGuyController> AnyKilled;
 
+    /// <summary>
+    /// Fired whenever a player attack lands on a live Ko-Guy (drives the combo meter).
+    /// Ko-Guys currently die in one hit; if they get more health later, call RaiseHit() from the damage path.
+    /// </summary>
+    public static event Action<KoGuyController> AnyHit;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStaticEvents() => AnyKilled = null;
+    private static void ResetStaticEvents()
+    {
+        AnyKilled = null;
+        AnyHit = null;
+    }
+
+    private void RaiseHit() => AnyHit?.Invoke(this);
 
     private Vector3 _homeCenter;
     private Vector3 _grazeTarget;
@@ -225,6 +237,7 @@ public class KoGuyController : MonoBehaviour
         _isDying = true;
         _sliceWindowTimer = 0f;
         _lastCutCenter = impactCenter;
+        RaiseHit();
         OnKilled?.Invoke(this);
         AnyKilled?.Invoke(this);
 
@@ -470,6 +483,7 @@ public class KoGuyController : MonoBehaviour
             // First slash: detach child meshes (static or baked skinned) into sliceable working pieces
             _isDying = true;
             _sliceWindowTimer = multiSliceWindowSeconds;
+            RaiseHit();
             OnKilled?.Invoke(this);
             AnyKilled?.Invoke(this);
 

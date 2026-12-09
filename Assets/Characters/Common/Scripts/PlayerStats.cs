@@ -20,18 +20,90 @@ public class PlayerStats : MonoBehaviour
     [Tooltip("Seconds to replenish Cursed Energy from 0 to Max (100).")]
     public float ceFullRegenSeconds = 5f;
 
+    [Header("Combo")]
+    [Tooltip("Combo meter capacity. When full, the (future) combo ability can be used.")]
+    public float maxCombo = 100f;
+    [Tooltip("Combo gained each time an attack hits an enemy.")]
+    public float comboPerHit = 10f;
+    public float combo = 0f;
+
+    /// <summary>Consecutive hits since the combo was last reset.</summary>
+    public int ComboHits { get; private set; }
+
     public event Action<float, float, float> OnHealthDamaged;
+    /// <summary>(currentCombo, maxCombo)</summary>
+    public event Action<float, float> OnComboChanged;
+    /// <summary>Fired once when the combo meter becomes full.</summary>
+    public event Action OnComboFull;
+    /// <summary>Fired when the combo is lost to damage: (comboLost, hitsLost).</summary>
+    public event Action<float, int> OnComboReset;
     public event Action<float, float> OnHealthChanged;
     public event Action<float, float> OnCursedEnergyChanged;
 
     public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(health / maxHealth) : 0f;
     public float CursedEnergyNormalized => maxCursedEnergy > 0f ? Mathf.Clamp01(cursedEnergy / maxCursedEnergy) : 0f;
+    public float ComboNormalized => maxCombo > 0f ? Mathf.Clamp01(combo / maxCombo) : 0f;
+    public bool IsComboFull => maxCombo > 0f && combo >= maxCombo - 0.001f;
 
     protected virtual void Awake()
     {
         Active = this;
         health = Mathf.Clamp(health, 0f, maxHealth);
         cursedEnergy = Mathf.Clamp(cursedEnergy, 0f, maxCursedEnergy);
+    }
+
+    protected virtual void OnEnable()
+    {
+        KoGuyController.AnyHit += HandleEnemyHit;
+    }
+
+    protected virtual void OnDisable()
+    {
+        KoGuyController.AnyHit -= HandleEnemyHit;
+    }
+
+    private void HandleEnemyHit(KoGuyController enemy)
+    {
+        // Only the active player character earns combo.
+        if (Active == this)
+            AddComboHit();
+    }
+
+    /// <summary>Registers a landed attack: +comboPerHit (capped at maxCombo).</summary>
+    public void AddComboHit()
+    {
+        ComboHits++;
+        bool wasFull = IsComboFull;
+        combo = Mathf.Min(maxCombo, combo + comboPerHit);
+        OnComboChanged?.Invoke(combo, maxCombo);
+        if (!wasFull && IsComboFull)
+            OnComboFull?.Invoke();
+    }
+
+    /// <summary>Clears the combo (called automatically when the player takes damage).</summary>
+    public void ResetCombo()
+    {
+        if (combo <= 0f && ComboHits == 0)
+            return;
+        float lost = combo;
+        int hitsLost = ComboHits;
+        combo = 0f;
+        ComboHits = 0;
+        OnComboChanged?.Invoke(combo, maxCombo);
+        OnComboReset?.Invoke(lost, hitsLost);
+    }
+
+    /// <summary>
+    /// For the upcoming combo ability: succeeds only when the meter is full, and empties it.
+    /// </summary>
+    public bool TrySpendFullCombo()
+    {
+        if (!IsComboFull)
+            return false;
+        combo = 0f;
+        ComboHits = 0;
+        OnComboChanged?.Invoke(combo, maxCombo);
+        return true;
     }
 
     protected virtual void OnDestroy()
@@ -62,6 +134,7 @@ public class PlayerStats : MonoBehaviour
         {
             OnHealthDamaged?.Invoke(oldHealth, health, maxHealth);
             OnHealthChanged?.Invoke(health, maxHealth);
+            ResetCombo();
         }
     }
 
