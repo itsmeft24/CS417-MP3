@@ -27,9 +27,11 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
 
     private float _worldScale = 100f;
     private GameObject _activeDomain;
+    private PlayerStats _stats;
 
     private void Awake()
     {
+        _stats = GetComponent<PlayerStats>();
         if (gestureRecognizer == null)
             gestureRecognizer = GetComponent<SukunaGestureRecognizer>();
         if (voiceEmitter == null)
@@ -80,6 +82,9 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
     private void HandleMalevolentShrineCast()
     {
         if (_activeDomain != null || domainExpansionPrefab == null)
+            return;
+
+        if (_stats == null || !_stats.HasDomainExpansion || !_stats.TrySpendFullCombo())
             return;
 
         if (xrCamera == null && gestureRecognizer != null)

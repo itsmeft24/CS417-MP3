@@ -5,7 +5,6 @@ using UnityEngine;
 /// Listens for SatoruGestureRecognizer.OnUnlimitedVoidCast and spawns Satoru's Unlimited Void
 /// DomainExpansion prefab centered around CasterAnchor so the cast + idle animation kicks in
 /// and any Ko-Guy caught inside DomainBarrier instantly freezes in place.
-/// Does not end yet (deactivation logic to be added later).
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(65)]
@@ -23,9 +22,11 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     public AudioClip muryokushoClip;
 
     private GameObject _activeDomain;
+    private PlayerStats _stats;
 
     private void Awake()
     {
+        _stats = GetComponent<PlayerStats>();
         if (gestureRecognizer == null)
             gestureRecognizer = GetComponent<SatoruGestureRecognizer>();
         if (voiceEmitter == null)
@@ -61,6 +62,9 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     private void HandleUnlimitedVoidCast()
     {
         if (_activeDomain != null || domainExpansionPrefab == null)
+            return;
+
+        if (_stats == null || !_stats.HasDomainExpansion || !_stats.TrySpendFullCombo())
             return;
 
         if (xrCamera == null && gestureRecognizer != null)

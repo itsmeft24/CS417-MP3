@@ -112,7 +112,7 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
             !lFacePressed && !lFaceOrStickTouched &&
             !rFacePressed && !rFaceOrStickTouched;
 
-        if (Stats != null && Stats.HasDomainExpansion && mudraInputsOk && CheckMalevolentShrineGeometry())
+        if (Stats != null && Stats.CanCastDomain && mudraInputsOk && CheckMalevolentShrineGeometry())
         {
             leftHandState = HandGestureState.MalevolentShrine;
             rightHandState = HandGestureState.MalevolentShrine;
