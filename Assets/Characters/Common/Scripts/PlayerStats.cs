@@ -40,7 +40,26 @@ public class PlayerStats : MonoBehaviour
 
     public void CollectExperienceOrb()
     {
+        bool hadDomain = HasDomainExpansion;
         Experience++;
+        if (!hadDomain && HasDomainExpansion)
+            AnyDomainUnlocked?.Invoke(this);
+    }
+
+    // Game-wide events (fire for whichever character is playing; used by achievements).
+    /// <summary>A cursed technique was cast (cursed energy was spent).</summary>
+    public static event Action<PlayerStats> AnyTechniqueUsed;
+    /// <summary>A combo meter just became full.</summary>
+    public static event Action<PlayerStats> AnyComboMaxed;
+    /// <summary>Experience just reached the Domain Expansion threshold.</summary>
+    public static event Action<PlayerStats> AnyDomainUnlocked;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticEvents()
+    {
+        AnyTechniqueUsed = null;
+        AnyComboMaxed = null;
+        AnyDomainUnlocked = null;
     }
 
     public event Action<float, float, float> OnHealthDamaged;
@@ -93,7 +112,10 @@ public class PlayerStats : MonoBehaviour
         combo = Mathf.Min(maxCombo, combo + comboPerHit);
         OnComboChanged?.Invoke(combo, maxCombo);
         if (!wasFull && IsComboFull)
+        {
             OnComboFull?.Invoke();
+            AnyComboMaxed?.Invoke(this);
+        }
     }
 
     /// <summary>Clears the combo (called automatically when the player takes damage).</summary>
@@ -197,6 +219,7 @@ public class PlayerStats : MonoBehaviour
 
         cursedEnergy = Mathf.Max(0f, cursedEnergy - cost);
         OnCursedEnergyChanged?.Invoke(cursedEnergy, maxCursedEnergy);
+        AnyTechniqueUsed?.Invoke(this);
         return true;
     }
 }
