@@ -93,7 +93,7 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
 
         // Unlimited Void: right hand raised up, grip pressed, trigger NOT touched, right stick touched (index finger pointing up)
         bool isUnlimitedVoid =
-            Stats != null && Stats.HasDomainExpansion &&
+            Stats != null && Stats.CanCastDomain &&
             rGrip &&
             !rTrig && !rTrigTouched &&
             rStickTouched &&

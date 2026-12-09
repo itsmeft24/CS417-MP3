@@ -129,7 +129,8 @@ public static class TutorialContent
             case TutorialTopic.MalevolentShrine:
                 return new[]
                 {
-                    new TutorialPage("At 15 EXP, your Malevolent Shrine is ready, Lord Sukuna."),
+                    new TutorialPage("At 15 EXP, Malevolent Shrine is unlocked, Lord Sukuna. It requires a full Combo meter and empties it when cast."),
+                    new TutorialPage("Land hits to build Combo, and avoid taking damage or the meter will reset."),
                     new TutorialPage("Hold both grips with your index fingers off the triggers and your thumbs off the buttons and sticks."),
                     new TutorialPage("Face your hands toward one another. Bring the middle knuckles, index fingertips, and thumb tips together. The shrine will rise and rain slashes on either side of you.")
                 };
@@ -190,7 +191,8 @@ public static class TutorialContent
             case TutorialTopic.UnlimitedVoid:
                 return new[]
                 {
-                    new TutorialPage("You made it to 15 EXP. Unlimited Void is ready."),
+                    new TutorialPage("You hit 15 EXP. Unlimited Void's unlocked, but you need a full Combo meter to cast it. The cast spends the whole meter."),
+                    new TutorialPage("Land hits to build Combo. Take a hit yourself and the meter resets."),
                     new TutorialPage("Raise your right hand near eye level with your index finger pointing up. Hold the right grip and rest your thumb on the right stick. Keep your index finger off the trigger."),
                     new TutorialPage("Unlimited Void freezes the spirits it catches. Use the opening.")
                 };

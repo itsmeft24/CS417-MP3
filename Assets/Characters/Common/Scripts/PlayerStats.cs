@@ -21,7 +21,7 @@ public class PlayerStats : MonoBehaviour
     public float ceFullRegenSeconds = 5f;
 
     [Header("Combo")]
-    [Tooltip("Combo meter capacity. When full, the (future) combo ability can be used.")]
+    [Tooltip("Combo meter capacity. Domain Expansion requires and spends a full meter.")]
     public float maxCombo = 100f;
     [Tooltip("Combo gained each time an attack hits an enemy.")]
     public float comboPerHit = 10f;
@@ -37,6 +37,7 @@ public class PlayerStats : MonoBehaviour
     public bool HasFirstTechnique => Experience >= FirstTechniqueExperience;
     public bool HasSecondTechnique => Experience >= SecondTechniqueExperience;
     public bool HasDomainExpansion => Experience >= DomainExpansionExperience;
+    public bool CanCastDomain => HasDomainExpansion && IsComboFull;
 
     public void CollectExperienceOrb()
     {
@@ -132,7 +133,7 @@ public class PlayerStats : MonoBehaviour
     }
 
     /// <summary>
-    /// For the upcoming combo ability: succeeds only when the meter is full, and empties it.
+    /// Succeeds only when the combo meter is full, and empties it.
     /// </summary>
     public bool TrySpendFullCombo()
     {
