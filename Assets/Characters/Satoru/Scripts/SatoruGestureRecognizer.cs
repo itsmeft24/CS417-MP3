@@ -103,8 +103,14 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
             CheckRightHandRaisedPointingUp();
         bool isUnlimitedVoid = Stats != null && Stats.CanCastDomain && voidSign;
 
-        // Void sign made but the domain is locked or the Combo meter isn't full -> mentor warning (once per attempt)
-        if (voidSign && !isUnlimitedVoid && Stats != null)
+        // Void sign made but the domain is locked or the Combo meter isn't full -> mentor warning (once per attempt).
+        // A successful cast empties the Combo meter while the sign is still held, so it counts as handled
+        // until the sign is released (prevents a bogus "combo not full" warning right after casting).
+        if (isUnlimitedVoid)
+        {
+            _warnedUnlimitedVoid = true;
+        }
+        else if (voidSign && Stats != null)
         {
             if (!_warnedUnlimitedVoid)
             {
