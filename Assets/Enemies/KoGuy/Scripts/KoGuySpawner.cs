@@ -7,6 +7,7 @@ using UnityEngine;
 public class KoGuySpawner : MonoBehaviour
 {
     private const int SpawnPositionAttempts = 16;
+    private const float DefeatBreatherSeconds = 6f;
     [Header("Spawner Settings")]
     public GameObject koGuyPrefab;
     public int maxAlive = 4;
@@ -20,6 +21,30 @@ public class KoGuySpawner : MonoBehaviour
     private readonly List<KoGuyController> _alive = new List<KoGuyController>(4);
     private Transform _sukunaTransform;
     private float _respawnTimer;
+    private float _resumeSpawningAt;
+
+    public static void ClearWaveAfterDefeat()
+    {
+        foreach (KoGuySpawner spawner in FindObjectsByType<KoGuySpawner>(FindObjectsSortMode.None))
+        {
+            spawner._alive.Clear();
+            spawner._respawnTimer = 0f;
+            spawner._resumeSpawningAt = Time.time + DefeatBreatherSeconds;
+        }
+
+        foreach (KoGuyController enemy in FindObjectsByType<KoGuyController>(FindObjectsSortMode.None))
+            RemoveFromPlay(enemy);
+        foreach (KoGuyProjectile projectile in FindObjectsByType<KoGuyProjectile>(FindObjectsSortMode.None))
+            RemoveFromPlay(projectile);
+        foreach (KoGuyExperienceOrb orb in FindObjectsByType<KoGuyExperienceOrb>(FindObjectsSortMode.None))
+            RemoveFromPlay(orb);
+    }
+
+    private static void RemoveFromPlay(Component target)
+    {
+        target.gameObject.SetActive(false);
+        Destroy(target.gameObject);
+    }
 
     private void Start()
     {
@@ -46,7 +71,7 @@ public class KoGuySpawner : MonoBehaviour
                 _alive.RemoveAt(i);
         }
 
-        if (_alive.Count >= maxAlive || koGuyPrefab == null)
+        if (_alive.Count >= maxAlive || koGuyPrefab == null || Time.time < _resumeSpawningAt)
             return;
 
         _respawnTimer += Time.deltaTime;

@@ -10,7 +10,8 @@ public enum TutorialTopic
     MalevolentShrine,
     Red,
     Blue,
-    UnlimitedVoid
+    UnlimitedVoid,
+    Defeat
 }
 
 /// <summary>Something the player must do before a page finishes (instead of the auto-advance timer).</summary>
@@ -82,6 +83,7 @@ public static class TutorialContent
             case TutorialTopic.CursedSpirits: return "Cursed Spirits";
             case TutorialTopic.MalevolentShrine: return "Domain Expansion: Malevolent Shrine";
             case TutorialTopic.UnlimitedVoid: return "Domain Expansion: Unlimited Void";
+            case TutorialTopic.Defeat: return "You Have Fallen";
             default: return topic.ToString();
         }
     }
@@ -97,6 +99,12 @@ public static class TutorialContent
     {
         switch (topic)
         {
+            case TutorialTopic.Defeat:
+                return new[]
+                {
+                    new TutorialPage("Lord Sukuna, you have fallen. Your EXP is gone, and your techniques are sealed. Rise at the crossing and reclaim them with your fists.")
+                };
+
             case TutorialTopic.Punch:
                 return new[]
                 {
@@ -151,6 +159,12 @@ public static class TutorialContent
     {
         switch (topic)
         {
+            case TutorialTopic.Defeat:
+                return new[]
+                {
+                    new TutorialPage("You went down, Gojo. You lost all your EXP and your techniques. You're back at the crossing. Start with your fists and earn them back.")
+                };
+
             case TutorialTopic.Punch:
                 return new[]
                 {

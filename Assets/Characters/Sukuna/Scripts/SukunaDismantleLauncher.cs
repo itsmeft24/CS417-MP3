@@ -236,7 +236,8 @@ public class SukunaDismantleLauncher : MonoBehaviour
     {
         // Expend Cursed Energy (-5 CE per Dismantle); abort if insufficient CE
         SukunaStats stats = sukunaStats != null ? sukunaStats : SukunaStats.Instance;
-        if (stats != null && !stats.TrySpendCursedEnergy(dismantleCeCost))
+        if (stats == null || !(isLeftHand ? stats.HasSecondTechnique : stats.HasFirstTechnique) ||
+            !stats.TrySpendCursedEnergy(dismantleCeCost))
             return;
 
         // 1. Solve total-least-squares (PCA) straight line in 2D screen space

@@ -151,6 +151,40 @@ public class PlayerStats : MonoBehaviour
             OnHealthDamaged?.Invoke(oldHealth, health, maxHealth);
             OnHealthChanged?.Invoke(health, maxHealth);
             ResetCombo();
+            if (health <= 0f && Active == this)
+                RespawnAfterDefeat();
+        }
+    }
+
+    private void RespawnAfterDefeat()
+    {
+        Experience = 0;
+        TutorialManager.Instance?.ShowDefeat();
+
+        RemoveEffects<SatoruDomainExpansionController>();
+        RemoveEffects<SukunaDomainExpansionController>();
+        RemoveEffects<DismantleSlashProjectile>();
+        RemoveEffects<DismantleGridProjectile>();
+        RemoveEffects<LimitlessBlueProjectile>();
+        RemoveEffects<LimitlessRedProjectile>();
+
+        KoGuySpawner.ClearWaveAfterDefeat();
+        var switcher = FindAnyObjectByType<PlayerCharacterSwitcher>();
+        if (switcher != null)
+            switcher.ReturnToStart(this);
+
+        health = maxHealth;
+        cursedEnergy = maxCursedEnergy;
+        OnHealthChanged?.Invoke(health, maxHealth);
+        OnCursedEnergyChanged?.Invoke(cursedEnergy, maxCursedEnergy);
+    }
+
+    private static void RemoveEffects<T>() where T : Component
+    {
+        foreach (T effect in FindObjectsByType<T>(FindObjectsSortMode.None))
+        {
+            effect.gameObject.SetActive(false);
+            Destroy(effect.gameObject);
         }
     }
 

@@ -15,10 +15,34 @@ public class PlayerCharacterSwitcher : MonoBehaviour
     [Header("Optional Fallback Prefabs")]
     public GameObject gojoPrefab;
 
+    private Transform _xrOrigin;
+    private Pose _startingOriginPose;
+    private Pose _startingCharacterPose;
+
     private void Awake()
     {
         EnsureReferences();
         ApplyCharacter(GameSettings.Character, initialSetup: true);
+    }
+
+    private void Start()
+    {
+        PlayerStats player = PlayerStats.Active;
+        if (player == null)
+            return;
+
+        _startingCharacterPose = new Pose(player.transform.position, player.transform.rotation);
+        var locomotion = player.GetComponent<PlayerLocomotion>();
+        _xrOrigin = locomotion != null ? locomotion.xrOriginTransform : null;
+        if (_xrOrigin != null)
+            _startingOriginPose = new Pose(_xrOrigin.position, _xrOrigin.rotation);
+    }
+
+    public void ReturnToStart(PlayerStats player)
+    {
+        if (_xrOrigin != null)
+            _xrOrigin.SetPositionAndRotation(_startingOriginPose.position, _startingOriginPose.rotation);
+        player.transform.SetPositionAndRotation(_startingCharacterPose.position, _startingCharacterPose.rotation);
     }
 
     private void OnEnable()

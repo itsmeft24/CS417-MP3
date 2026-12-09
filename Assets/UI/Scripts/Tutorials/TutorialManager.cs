@@ -29,6 +29,8 @@ public class TutorialManager : MonoBehaviour
     private TutorialPopup _popup;
     private PlayerStats _stats;
     private readonly HashSet<TutorialTopic> _completed = new HashSet<TutorialTopic>();
+    private int _popupInterruption;
+    private bool _repeatTechniqueLessons;
     private Transform _camera;
     private float _worldScale = 1f;
 
@@ -110,6 +112,17 @@ public class TutorialManager : MonoBehaviour
         _tookDamage = true;
     }
 
+    public void ShowDefeat()
+    {
+        _popupInterruption++;
+        _repeatTechniqueLessons = true;
+        _completed.RemoveWhere(IsTechniqueTopic);
+
+        PlayableCharacter vessel = GameSettings.Character;
+        _popup.Show(TutorialTopic.Defeat, TutorialContent.MentorFor(vessel),
+            TutorialContent.Pages(vessel, TutorialTopic.Defeat));
+    }
+
     // ------------------------------------------------------------------ sequence
 
     /// <summary>Restarts all tutorials from the beginning (e.g. from a "Replay tutorials" button).</summary>
@@ -165,21 +178,37 @@ public class TutorialManager : MonoBehaviour
         }
     }
 
+    private static bool IsTechniqueTopic(TutorialTopic topic) =>
+        topic >= TutorialTopic.Dismantle && topic <= TutorialTopic.UnlimitedVoid;
+
     private bool IsCompleted(TutorialTopic topic) =>
-        _completed.Contains(topic) || (rememberCompleted && PlayerPrefs.GetInt(SeenPrefix + topic, 0) == 1);
+        _completed.Contains(topic) ||
+        (rememberCompleted && !(_repeatTechniqueLessons && IsTechniqueTopic(topic)) &&
+            PlayerPrefs.GetInt(SeenPrefix + topic, 0) == 1);
 
     private IEnumerator ShowTopic(TutorialTopic topic)
     {
         if (IsCompleted(topic))
             yield break;
 
+        int interruption = _popupInterruption;
         while (SettingsMenu.IsOpen || _popup.IsShowing)
+        {
+            if (IsTechniqueTopic(topic) && interruption != _popupInterruption)
+                yield break;
             yield return null;
+        }
+        if (IsTechniqueTopic(topic) && interruption != _popupInterruption)
+            yield break;
 
         PlayableCharacter vessel = GameSettings.Character;
+        interruption = _popupInterruption;
         _popup.Show(topic, TutorialContent.MentorFor(vessel), TutorialContent.Pages(vessel, topic));
-        while (_popup.IsShowing)
+        while (_popup.IsShowing && interruption == _popupInterruption)
             yield return null;
+
+        if (interruption != _popupInterruption)
+            yield break;
 
         _completed.Add(topic);
         PlayerPrefs.SetInt(SeenPrefix + topic, 1);

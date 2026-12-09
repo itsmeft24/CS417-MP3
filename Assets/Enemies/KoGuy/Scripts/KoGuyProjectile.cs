@@ -69,6 +69,10 @@ public class KoGuyProjectile : MonoBehaviour
 
     private void ApplyDamageAndDespawn()
     {
+        if (!isActiveAndEnabled)
+            return;
+
+        gameObject.SetActive(false);
         if (PlayerStats.Active != null)
             PlayerStats.Active.TakeDamage(_damage);
         Destroy(gameObject);
