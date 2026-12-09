@@ -21,7 +21,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
     public Text gestureText;
 
     [Header("World Space Elbow Canvas")]
-    public bool showElbowHud = false;
+    public bool showElbowHud = true;
     public bool anchorToLeftElbow = true;
     public Vector3 elbowOffsetMeters = new Vector3(-0.18f, 0.14f, 0.08f);
     public float canvasScaleMeters = 0.0007f;

@@ -217,7 +217,7 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
     protected override string FormatHudText()
     {
         return
-            $"Left Hand State: {leftHandState}, Triggered: {leftLastTechnique}\n" +
-            $"Right Hand State: {rightHandState}, Triggered: {rightLastTechnique}";
+            $"Left Hand State: {leftHandState}, Flick State: {leftLastTechnique}\n" +
+            $"Right Hand State: {rightHandState}, Flick State: {rightLastTechnique}";
     }
 }

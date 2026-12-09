@@ -227,7 +227,7 @@ MonoBehaviour:
   xrCamera: {fileID: 0}
   gestureCanvas: {fileID: 0}
   gestureText: {fileID: 0}
-  showElbowHud: 0
+  showElbowHud: 1
   anchorToLeftElbow: 1
   elbowOffsetMeters: {x: -0.18, y: 0.14, z: 0.08}
   canvasScaleMeters: 0.0007
