@@ -72714,6 +72714,58 @@ MonoBehaviour:
   timerEulerAngles: {x: -13, y: 0, z: 0}
   timerMetersPerPixel: 0.00058
   warningSeconds: 10
+--- !u!1 &777900001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 777900002}
+  - component: {fileID: 777900003}
+  m_Layer: 0
+  m_Name: Music
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &777900002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777900001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &777900003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777900001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a1c831da7e14dc9a11c03f18e43f49c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  baseMusic: {fileID: 8300000, guid: 23e74222f6194fcca5e1c849f2f4cbfb, type: 3}
+  sukunaDomainMusic: {fileID: 8300000, guid: 5ba1ac3053b34f7a87ebb60107779840, type: 3}
+  satoruDomainMusic: {fileID: 8300000, guid: d07b408004ad4006ba3de99284fdc8b9, type: 3}
+  volume: 0.6
+  sukunaDomainStartSeconds: 120
+  satoruDomainStartSeconds: 0
+  crossfadeSeconds: 0.6
+  domainCheckInterval: 0.1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -72731,3 +72783,4 @@ SceneRoots:
   - {fileID: 777700002}
   - {fileID: 546087768}
   - {fileID: 777800002}
+  - {fileID: 777900002}
