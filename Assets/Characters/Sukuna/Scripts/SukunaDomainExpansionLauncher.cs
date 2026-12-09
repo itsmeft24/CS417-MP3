@@ -21,7 +21,7 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
     public float groundY = 0f;
 
     private float _worldScale = 100f;
-    private bool _domainActive;
+    private GameObject _activeDomain;
 
     private void Awake()
     {
@@ -72,14 +72,11 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
 
     private void HandleMalevolentShrineCast()
     {
-        // Domain Expansion cannot end or re-cast yet
-        if (_domainActive || domainExpansionPrefab == null)
+        if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
         if (xrCamera == null && gestureRecognizer != null)
             xrCamera = gestureRecognizer.xrCamera;
-
-        _domainActive = true;
 
         // Align shrine forward (+Z) with Sukuna's horizontal look direction
         Vector3 flatFwd = xrCamera != null ? xrCamera.forward : transform.forward;
@@ -101,6 +98,7 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
         targetRootPos.y = groundY;
 
         GameObject domainGo = Instantiate(domainExpansionPrefab, targetRootPos, domainRot);
+        _activeDomain = domainGo;
         var ctrl = domainGo.GetComponent<SukunaDomainExpansionController>();
         if (ctrl == null)
             ctrl = domainGo.AddComponent<SukunaDomainExpansionController>();

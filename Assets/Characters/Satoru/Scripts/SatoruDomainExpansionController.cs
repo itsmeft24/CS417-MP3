@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class SatoruDomainExpansionController : MonoBehaviour
 {
+    private const float DurationSeconds = 30f;
+
     [Header("Hierarchy References")]
     public Renderer domainBarrierRenderer;
     public Transform casterAnchor;
@@ -51,6 +54,8 @@ public class SatoruDomainExpansionController : MonoBehaviour
     private MaterialPropertyBlock _hemisphereMpb;
     private MaterialPropertyBlock _circleMpb;
     private bool _worldHidden;
+    private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+    private readonly List<KoGuyController> _frozenEnemies = new List<KoGuyController>();
 
     private static readonly int OriginDirId = Shader.PropertyToID("_OriginDir");
     private static readonly int ExpandProgressId = Shader.PropertyToID("_ExpandProgress");
@@ -100,6 +105,12 @@ public class SatoruDomainExpansionController : MonoBehaviour
             return;
 
         _elapsedTime += Time.deltaTime;
+        if (_elapsedTime >= DurationSeconds)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         EvaluateAtTime(_elapsedTime);
         FreezeKoGuysInsideBarrier();
 
@@ -108,6 +119,33 @@ public class SatoruDomainExpansionController : MonoBehaviour
         {
             HideWorldLandscapeAndFloor();
         }
+    }
+
+    private void OnDisable()
+    {
+        foreach (Renderer hiddenRenderer in _hiddenRenderers)
+        {
+            if (hiddenRenderer != null)
+                hiddenRenderer.enabled = true;
+        }
+        _hiddenRenderers.Clear();
+        _worldHidden = false;
+
+        foreach (KoGuyController enemy in _frozenEnemies)
+        {
+            if (enemy != null)
+                enemy.UnfreezeFromUnlimitedVoid();
+        }
+        _frozenEnemies.Clear();
+    }
+
+    private void HideRenderer(Renderer worldRenderer)
+    {
+        if (worldRenderer == null || !worldRenderer.enabled)
+            return;
+
+        worldRenderer.enabled = false;
+        _hiddenRenderers.Add(worldRenderer);
     }
 
     private void HideWorldLandscapeAndFloor()
@@ -121,8 +159,7 @@ public class SatoruDomainExpansionController : MonoBehaviour
             Renderer[] renderers = mapRoot.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
-                if (renderers[i] != null)
-                    renderers[i].enabled = false;
+                HideRenderer(renderers[i]);
             }
         }
 
@@ -131,16 +168,14 @@ public class SatoruDomainExpansionController : MonoBehaviour
         for (int i = 0; i < buildings.Count; i++)
         {
             if (buildings[i] == null) continue;
-            Renderer r = buildings[i].GetComponent<Renderer>();
-            if (r != null) r.enabled = false;
+            HideRenderer(buildings[i].GetComponent<Renderer>());
         }
 
         var chunks = HeavySlicedChunk.ActiveChunks;
         for (int i = 0; i < chunks.Count; i++)
         {
             if (chunks[i] == null) continue;
-            Renderer r = chunks[i].GetComponent<Renderer>();
-            if (r != null) r.enabled = false;
+            HideRenderer(chunks[i].GetComponent<Renderer>());
         }
     }
 
@@ -168,7 +203,10 @@ public class SatoruDomainExpansionController : MonoBehaviour
                 continue;
 
             if ((enemy.WorldCenter - barrierCenter).sqrMagnitude <= rSq)
+            {
                 enemy.FreezeInUnlimitedVoid();
+                _frozenEnemies.Add(enemy);
+            }
         }
     }
 

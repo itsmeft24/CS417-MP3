@@ -93,6 +93,7 @@ public class KoGuyController : MonoBehaviour
     private bool _isUnderExternalForce;
     private bool _receivedForceThisFrame;
     private bool _isFrozenInVoid;
+    private float _animatorSpeedBeforeVoid;
 
     public bool IsAlive => !_isDying;
     public bool IsFrozenInVoid => _isFrozenInVoid;
@@ -206,8 +207,23 @@ public class KoGuyController : MonoBehaviour
         _receivedForceThisFrame = false;
         _externalVelocity = Vector3.zero;
 
+        if (_animator == null)
+            _animator = GetComponentInChildren<Animator>();
         if (_animator != null)
+        {
+            _animatorSpeedBeforeVoid = _animator.speed;
             _animator.speed = 0f;
+        }
+    }
+
+    public void UnfreezeFromUnlimitedVoid()
+    {
+        if (!_isFrozenInVoid)
+            return;
+
+        _isFrozenInVoid = false;
+        if (_animator != null)
+            _animator.speed = _animatorSpeedBeforeVoid;
     }
 
     /// <summary>

@@ -17,7 +17,7 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     public Transform xrOriginTransform;
     public Transform xrCamera;
 
-    private bool _domainActive;
+    private GameObject _activeDomain;
 
     private void Awake()
     {
@@ -53,14 +53,11 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
 
     private void HandleUnlimitedVoidCast()
     {
-        // Domain Expansion cannot end or re-cast yet
-        if (_domainActive || domainExpansionPrefab == null)
+        if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
         if (xrCamera == null && gestureRecognizer != null)
             xrCamera = gestureRecognizer.xrCamera;
-
-        _domainActive = true;
 
         // In Satoru's DomainExpansion prefab, Hemisphere/Circle are at (-800,0,0), CasterAnchor is at (-500,0,0),
         // and center is (0,0,0). Align prefab +X with Satoru's horizontal look direction so the black hole &
@@ -81,6 +78,7 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
         Vector3 spawnRootPos = casterPos - (domainRot * anchorLocal);
 
         GameObject domainGo = Instantiate(domainExpansionPrefab, spawnRootPos, domainRot);
+        _activeDomain = domainGo;
         var ctrl = domainGo.GetComponent<SatoruDomainExpansionController>();
         if (ctrl == null)
             ctrl = domainGo.AddComponent<SatoruDomainExpansionController>();
