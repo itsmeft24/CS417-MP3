@@ -1,13 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Runs the mentor tutorial popups in order, each triggered by gameplay:
-///  1. Hand Signs &amp; Techniques - shortly after the player presses Start Game on the settings page.
-///     Its "try it" page waits until the player actually performs Dismantle.
-///  2. Cursed Energy &amp; Health - the first time cursed energy is spent or the player is hit (or after a fallback delay).
-///  3. Cursed Spirits - when a Ko-Guy first comes close (or after a fallback delay).
-/// The mentor (Uraume for Ryomen Sukuna, Kusakabe for Satoru Gojo) follows the vessel chosen in settings.
+/// Runs the introductory mentor tutorials and shows each technique lesson when the player unlocks it.
 /// </summary>
 [DisallowMultipleComponent]
 public class TutorialManager : MonoBehaviour
@@ -32,7 +28,7 @@ public class TutorialManager : MonoBehaviour
 
     private TutorialPopup _popup;
     private PlayerStats _stats;
-    private SukunaGestureRecognizer _gestures;
+    private readonly HashSet<TutorialTopic> _completed = new HashSet<TutorialTopic>();
     private Transform _camera;
     private float _worldScale = 1f;
 
@@ -58,8 +54,7 @@ public class TutorialManager : MonoBehaviour
 
     private void Start()
     {
-        _stats = PlayerStats.Active != null ? PlayerStats.Active : FindAnyObjectByType<PlayerStats>();
-        _gestures = FindAnyObjectByType<SukunaGestureRecognizer>();
+        Update();
 
         var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
         if (origin != null)
@@ -70,10 +65,18 @@ public class TutorialManager : MonoBehaviour
         if (_camera == null && Camera.main != null)
             _camera = Camera.main.transform;
 
-        Hook();
-
         if (playOnStart)
             StartCoroutine(RunSequence());
+    }
+
+    private void Update()
+    {
+        if (_stats == PlayerStats.Active)
+            return;
+
+        Unhook();
+        _stats = PlayerStats.Active;
+        Hook();
     }
 
     private void Hook()
@@ -84,8 +87,6 @@ public class TutorialManager : MonoBehaviour
             _stats.OnCursedEnergyChanged += HandleCursedEnergyChanged;
             _stats.OnHealthDamaged += HandleHealthDamaged;
         }
-        if (_gestures != null)
-            _gestures.OnDismantleFlick += HandleDismantleFlick;
     }
 
     private void Unhook()
@@ -95,17 +96,12 @@ public class TutorialManager : MonoBehaviour
             _stats.OnCursedEnergyChanged -= HandleCursedEnergyChanged;
             _stats.OnHealthDamaged -= HandleHealthDamaged;
         }
-        if (_gestures != null)
-            _gestures.OnDismantleFlick -= HandleDismantleFlick;
     }
 
     private void HandleCursedEnergyChanged(float current, float max)
     {
         if (_lastCe >= 0f && current < _lastCe - 0.001f)
-        {
             _energySpent = true;
-            _popup.NotifyObjective(TutorialObjective.PerformDismantle);
-        }
         _lastCe = current;
     }
 
@@ -114,17 +110,13 @@ public class TutorialManager : MonoBehaviour
         _tookDamage = true;
     }
 
-    private void HandleDismantleFlick(bool isLeftHand, SukunaGestureRecognizer.FlickDirection direction)
-    {
-        _popup.NotifyObjective(TutorialObjective.PerformDismantle);
-    }
-
     // ------------------------------------------------------------------ sequence
 
     /// <summary>Restarts all tutorials from the beginning (e.g. from a "Replay tutorials" button).</summary>
     public void Replay()
     {
         StopAllCoroutines();
+        _completed.Clear();
         foreach (TutorialTopic t in System.Enum.GetValues(typeof(TutorialTopic)))
             PlayerPrefs.DeleteKey(SeenPrefix + t);
         _energySpent = false;
@@ -138,7 +130,8 @@ public class TutorialManager : MonoBehaviour
         yield return null;
         yield return WaitWhileSettingsOpen();
         yield return WaitRealtime(firstTutorialDelay);
-        yield return ShowTopic(TutorialTopic.HandSigns);
+        yield return ShowTopic(TutorialTopic.Punch);
+        StartCoroutine(ShowUnlockedTechniques());
 
         yield return WaitRealtime(gapBetweenTutorials);
         yield return WaitForTrigger(() => _energySpent || _tookDamage, cursedEnergyFallbackDelay);
@@ -149,18 +142,46 @@ public class TutorialManager : MonoBehaviour
         yield return ShowTopic(TutorialTopic.CursedSpirits);
     }
 
+    private IEnumerator ShowUnlockedTechniques()
+    {
+        while (true)
+        {
+            yield return null;
+            if (_popup.IsShowing || SettingsMenu.IsOpen || PlayerStats.Active == null)
+                continue;
+
+            PlayerStats stats = PlayerStats.Active;
+            bool gojo = GameSettings.Character == PlayableCharacter.Gojo;
+            TutorialTopic first = gojo ? TutorialTopic.Red : TutorialTopic.Dismantle;
+            TutorialTopic second = gojo ? TutorialTopic.Blue : TutorialTopic.Cleave;
+            TutorialTopic domain = gojo ? TutorialTopic.UnlimitedVoid : TutorialTopic.MalevolentShrine;
+
+            if (stats.HasFirstTechnique && !IsCompleted(first))
+                yield return ShowTopic(first);
+            else if (stats.HasSecondTechnique && !IsCompleted(second))
+                yield return ShowTopic(second);
+            else if (stats.HasDomainExpansion && !IsCompleted(domain))
+                yield return ShowTopic(domain);
+        }
+    }
+
+    private bool IsCompleted(TutorialTopic topic) =>
+        _completed.Contains(topic) || (rememberCompleted && PlayerPrefs.GetInt(SeenPrefix + topic, 0) == 1);
+
     private IEnumerator ShowTopic(TutorialTopic topic)
     {
-        if (rememberCompleted && PlayerPrefs.GetInt(SeenPrefix + topic, 0) == 1)
+        if (IsCompleted(topic))
             yield break;
 
-        yield return WaitWhileSettingsOpen();
+        while (SettingsMenu.IsOpen || _popup.IsShowing)
+            yield return null;
 
         PlayableCharacter vessel = GameSettings.Character;
         _popup.Show(topic, TutorialContent.MentorFor(vessel), TutorialContent.Pages(vessel, topic));
         while (_popup.IsShowing)
             yield return null;
 
+        _completed.Add(topic);
         PlayerPrefs.SetInt(SeenPrefix + topic, 1);
         PlayerPrefs.Save();
     }

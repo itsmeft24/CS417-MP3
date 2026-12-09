@@ -35,6 +35,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
     protected Transform _lElbow, _rElbow;
     protected Transform _lHand, _rHand;
     protected float _worldScale = 1f;
+    protected PlayerStats Stats { get; private set; }
 
     private const float MinimumPunchSpeedMetersPerSecond = 0.8f;
     private const float MaximumPunchStepMeters = 0.75f;
@@ -83,6 +84,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
 
     protected virtual void Awake()
     {
+        Stats = GetComponent<PlayerStats>();
         if (bodyDriver == null)
             bodyDriver = GetComponent<PlayerBodyTrackingDriver>();
 

@@ -29,7 +29,14 @@ public class PlayerStats : MonoBehaviour
 
     /// <summary>Consecutive hits since the combo was last reset.</summary>
     public int ComboHits { get; private set; }
-    public int Experience { get; private set; }
+    public int Experience { get; internal set; }
+    public const int FirstTechniqueExperience = 3;
+    public const int SecondTechniqueExperience = 7;
+    public const int DomainExpansionExperience = 15;
+
+    public bool HasFirstTechnique => Experience >= FirstTechniqueExperience;
+    public bool HasSecondTechnique => Experience >= SecondTechniqueExperience;
+    public bool HasDomainExpansion => Experience >= DomainExpansionExperience;
 
     public void CollectExperienceOrb()
     {

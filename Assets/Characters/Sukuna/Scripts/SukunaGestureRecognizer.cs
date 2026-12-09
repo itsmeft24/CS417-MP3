@@ -112,7 +112,7 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
             !lFacePressed && !lFaceOrStickTouched &&
             !rFacePressed && !rFaceOrStickTouched;
 
-        if (mudraInputsOk && CheckMalevolentShrineGeometry())
+        if (Stats != null && Stats.HasDomainExpansion && mudraInputsOk && CheckMalevolentShrineGeometry())
         {
             leftHandState = HandGestureState.MalevolentShrine;
             rightHandState = HandGestureState.MalevolentShrine;
@@ -132,8 +132,8 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
         _wasMalevolentShrine = false;
 
         // 2. Per-hand states (shared Fist + Sukuna-only Dismantle)
-        leftHandState = EvaluateSingleHandState(lGrip, lTrigPressed, lFacePressed);
-        rightHandState = EvaluateSingleHandState(rGrip, rTrigPressed, rFacePressed);
+        leftHandState = EvaluateSingleHandState(lGrip, lTrigPressed, lFacePressed, Stats != null && Stats.HasSecondTechnique);
+        rightHandState = EvaluateSingleHandState(rGrip, rTrigPressed, rFacePressed, Stats != null && Stats.HasFirstTechnique);
         SetFistStates(leftHandState == HandGestureState.Fist, rightHandState == HandGestureState.Fist);
 
         // 3. Sukuna-only Dismantle wrist flicks
@@ -141,12 +141,12 @@ public class SukunaGestureRecognizer : PlayerGestureRecognizer
         rightFlickState = UpdateHandFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
     }
 
-    private static HandGestureState EvaluateSingleHandState(bool gripPressed, bool triggerPressed, bool facePressed)
+    private static HandGestureState EvaluateSingleHandState(bool gripPressed, bool triggerPressed, bool facePressed, bool techniqueUnlocked)
     {
         if (facePressed && triggerPressed && gripPressed)
             return HandGestureState.Fist;
 
-        if (gripPressed && !triggerPressed && facePressed)
+        if (techniqueUnlocked && gripPressed && !triggerPressed && facePressed)
             return HandGestureState.Dismantle;
 
         return HandGestureState.None;

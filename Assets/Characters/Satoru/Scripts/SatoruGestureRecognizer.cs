@@ -89,10 +89,11 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         bool rTouch = IsFaceOrStickTouched(_rightIn);
         bool rStickTouched = IsStickTouched(_rightIn);
 
-        leftHandState = EvaluateHandState(lGrip, lTrig, lFace, lTouch);
+        leftHandState = EvaluateHandState(lGrip, lTrig, lFace, lTouch, Stats != null && Stats.HasFirstTechnique);
 
         // Unlimited Void: right hand raised up, grip pressed, trigger NOT touched, right stick touched (index finger pointing up)
         bool isUnlimitedVoid =
+            Stats != null && Stats.HasDomainExpansion &&
             rGrip &&
             !rTrig && !rTrigTouched &&
             rStickTouched &&
@@ -112,7 +113,7 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         else
         {
             _wasUnlimitedVoid = false;
-            rightHandState = EvaluateHandState(rGrip, rTrig, rFace, rTouch);
+            rightHandState = EvaluateHandState(rGrip, rTrig, rFace, rTouch, Stats != null && Stats.HasSecondTechnique);
             rightLastTechnique = UpdateUpwardFlick(false, rightHandState, _rHand, new Vector3(1f, 0f, 0f), ref _rightFlick);
         }
 
@@ -140,13 +141,13 @@ public class SatoruGestureRecognizer : PlayerGestureRecognizer
         return Vector3.Dot(fingerDir, Vector3.up) >= unlimitedVoidMinUpDot;
     }
 
-    private static HandGestureState EvaluateHandState(bool gripPressed, bool triggerPressed, bool facePressed, bool faceOrStickTouched)
+    private static HandGestureState EvaluateHandState(bool gripPressed, bool triggerPressed, bool facePressed, bool faceOrStickTouched, bool techniqueUnlocked)
     {
         if (facePressed && triggerPressed && gripPressed)
             return HandGestureState.Fist;
 
         // Grip pressed, buttons and thumbstick not touched
-        if (gripPressed && !facePressed && !faceOrStickTouched)
+        if (techniqueUnlocked && gripPressed && !facePressed && !faceOrStickTouched)
             return HandGestureState.LimitlessReady;
 
         return HandGestureState.None;

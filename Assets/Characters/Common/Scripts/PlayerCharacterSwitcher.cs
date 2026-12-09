@@ -102,6 +102,7 @@ public class PlayerCharacterSwitcher : MonoBehaviour
             {
                 toStats.health = fromStats.health;
                 toStats.cursedEnergy = fromStats.cursedEnergy;
+                toStats.Experience = fromStats.Experience;
             }
         }
 
