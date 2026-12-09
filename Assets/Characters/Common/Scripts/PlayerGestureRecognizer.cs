@@ -101,6 +101,8 @@ public class PlayerGestureRecognizer : MonoBehaviour
     {
         _leftIn.SetEnabled(false);
         _rightIn.SetEnabled(false);
+        if (gestureCanvas != null)
+            gestureCanvas.gameObject.SetActive(false);
     }
 
     protected virtual void OnDestroy()

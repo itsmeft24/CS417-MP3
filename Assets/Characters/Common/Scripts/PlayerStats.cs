@@ -54,12 +54,15 @@ public class PlayerStats : MonoBehaviour
 
     protected virtual void OnEnable()
     {
+        Active = this;
         KoGuyController.AnyHit += HandleEnemyHit;
     }
 
     protected virtual void OnDisable()
     {
         KoGuyController.AnyHit -= HandleEnemyHit;
+        if (Active == this)
+            Active = null;
     }
 
     private void HandleEnemyHit(KoGuyController enemy)

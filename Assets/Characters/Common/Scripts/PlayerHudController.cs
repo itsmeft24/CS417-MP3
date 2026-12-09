@@ -80,6 +80,8 @@ public class PlayerHudController : MonoBehaviour
 
     protected virtual void OnEnable()
     {
+        if (_hudCanvas != null)
+            _hudCanvas.gameObject.SetActive(true);
         if (stats != null)
         {
             stats.OnHealthDamaged += HandleHealthDamaged;
@@ -92,6 +94,8 @@ public class PlayerHudController : MonoBehaviour
 
     protected virtual void OnDisable()
     {
+        if (_hudCanvas != null)
+            _hudCanvas.gameObject.SetActive(false);
         if (stats != null)
         {
             stats.OnHealthDamaged -= HandleHealthDamaged;

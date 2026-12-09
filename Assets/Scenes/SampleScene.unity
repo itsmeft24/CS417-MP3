@@ -2061,6 +2061,88 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1001 &546087768
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 500200001, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: ovrBody
+      value: 
+      objectReference: {fileID: 2138165002}
+    - target: {fileID: 500200001, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: xrCamera
+      value: 
+      objectReference: {fileID: 907402599}
+    - target: {fileID: 500200001, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: trackingSpace
+      value: 
+      objectReference: {fileID: 1283274368}
+    - target: {fileID: 500200002, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: xrCamera
+      value: 
+      objectReference: {fileID: 907402599}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1918
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000009140274
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -3519
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 543450653242133578, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149519734512, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_Name
+      value: Satoru
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149519734512, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+--- !u!1 &546087769 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149519734512, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+  m_PrefabInstance: {fileID: 546087768}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &557340159
 GameObject:
   m_ObjectHideFlags: 0
@@ -2399,6 +2481,54 @@ MonoBehaviour:
   minSpawnRadiusMeters: 5
   maxSpawnRadiusMeters: 18
   worldScale: 100
+--- !u!1 &777300001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 777300002}
+  - component: {fileID: 777300003}
+  m_Layer: 0
+  m_Name: ShibuyaWorldPhysics
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &777300002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777300001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &777300003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777300001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789901234567890ab42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShibuyaWorldPhysicsSetup
+  worldScale: 100
+  groundY: 0
+  minBuildingHeightMeters: 4.5
+  minColliderHeightMeters: 0.25
 --- !u!4 &777400001
 Transform:
   m_ObjectHideFlags: 0
@@ -2414,6 +2544,219 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &777500001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 777500002}
+  - component: {fileID: 777500003}
+  - component: {fileID: 777500004}
+  - component: {fileID: 777500005}
+  - component: {fileID: 777500006}
+  m_Layer: 5
+  m_Name: Settings Menu
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &777500002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777500001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1918, y: 135, z: -3369}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &777500003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777500001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44dea4e7b9f0f4556aaff2cbd4d051f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  cameraOffset: {fileID: 0}
+  smoothSpeed: 10
+--- !u!114 &777500004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777500001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0264a5e6ba21944faac1b689361f8706, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  xrCamera: {fileID: 0}
+  maxRayMeters: 8
+  laserWidthMeters: 0.004
+  triggerPressThreshold: 0.55
+  triggerReleaseThreshold: 0.35
+  stickNudgeThreshold: 0.6
+  enableMouse: 1
+--- !u!114 &777500005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777500001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7eba687e72ba341d3aa7e574085d6b11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  xrCamera: {fileID: 0}
+  openOnStart: 1
+  pauseGameWhileOpen: 0
+  followPlayer: 0
+  distanceMeters: 1.35
+  verticalOffsetMeters: -0.12
+  metersPerPixel: 0.00088
+  recenterAngle: 35
+  followSpeed: 4
+--- !u!114 &777500006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777500001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5d12e89e10da7b488971713a357286e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCharacterSwitcher
+  sukunaCharacter: {fileID: 4688569239998685195}
+  gojoCharacter: {fileID: 546087769}
+  gojoPrefab: {fileID: 919132149519734512, guid: b1b2c3d4e5f64789901234567890ac10, type: 3}
+--- !u!1 &777600001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 777600002}
+  - component: {fileID: 777600003}
+  m_Layer: 5
+  m_Name: Tutorials
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &777600002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777600001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &777600003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777600001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cdbd996c0c44985a9b8534e6ec357fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  playOnStart: 1
+  rememberCompleted: 0
+  firstTutorialDelay: 1.5
+  cursedEnergyFallbackDelay: 15
+  spiritProximityMeters: 10
+  cursedSpiritsFallbackDelay: 10
+  gapBetweenTutorials: 2
+--- !u!1 &777700001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 777700002}
+  - component: {fileID: 777700003}
+  m_Layer: 5
+  m_Name: Achievements
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &777700002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777700001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &777700003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777700001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80bece193893484d8cc09ffb107ede0e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  persistAcrossSessions: 0
+  achievements:
+  - id: 0
+    title: First Technique
+    description: Used your first cursed technique.
+    target: 1
+  - id: 1
+    title: Exorcist
+    description: Exorcised your first cursed spirit.
+    target: 1
+  - id: 2
+    title: Urban Renewal
+    description: Destroyed 10 buildings in Shibuya.
+    target: 10
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -39266,6 +39609,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 32c2e4fa933c0d74292e1bf4f6131a7c, type: 3}
+--- !u!1 &4688569239998685195 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2822918444414874036, guid: 32c2e4fa933c0d74292e1bf4f6131a7c, type: 3}
+  m_PrefabInstance: {fileID: 4688569239998685194}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &4689392258560735065
 Transform:
   m_ObjectHideFlags: 0
@@ -72302,251 +72650,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &777300001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 777300002}
-  - component: {fileID: 777300003}
-  m_Layer: 0
-  m_Name: ShibuyaWorldPhysics
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &777300002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777300001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &777300003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777300001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789901234567890ab42, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ShibuyaWorldPhysicsSetup
-  worldScale: 100
-  groundY: 0
-  minBuildingHeightMeters: 4.5
-  minColliderHeightMeters: 0.25
---- !u!1 &777500001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 777500002}
-  - component: {fileID: 777500003}
-  - component: {fileID: 777500004}
-  - component: {fileID: 777500005}
-  m_Layer: 5
-  m_Name: Settings Menu
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &777500002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777500001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1918, y: 135, z: -3369}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &777500003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777500001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 44dea4e7b9f0f4556aaff2cbd4d051f0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  cameraOffset: {fileID: 0}
-  smoothSpeed: 10
---- !u!114 &777500004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777500001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0264a5e6ba21944faac1b689361f8706, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  xrCamera: {fileID: 0}
-  maxRayMeters: 8
-  laserWidthMeters: 0.004
-  triggerPressThreshold: 0.55
-  triggerReleaseThreshold: 0.35
-  stickNudgeThreshold: 0.6
-  enableMouse: 1
---- !u!114 &777500005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777500001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7eba687e72ba341d3aa7e574085d6b11, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  xrCamera: {fileID: 0}
-  openOnStart: 1
-  pauseGameWhileOpen: 0
-  followPlayer: 0
-  distanceMeters: 1.35
-  verticalOffsetMeters: -0.12
-  metersPerPixel: 0.00088
-  recenterAngle: 35
-  followSpeed: 4
---- !u!1 &777600001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 777600002}
-  - component: {fileID: 777600003}
-  m_Layer: 5
-  m_Name: Tutorials
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &777600002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777600001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &777600003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777600001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9cdbd996c0c44985a9b8534e6ec357fc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  playOnStart: 1
-  rememberCompleted: 0
-  firstTutorialDelay: 1.5
-  cursedEnergyFallbackDelay: 15
-  spiritProximityMeters: 10
-  cursedSpiritsFallbackDelay: 10
-  gapBetweenTutorials: 2
---- !u!1 &777700001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 777700002}
-  - component: {fileID: 777700003}
-  m_Layer: 5
-  m_Name: Achievements
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &777700002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777700001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &777700003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777700001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 80bece193893484d8cc09ffb107ede0e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  persistAcrossSessions: 0
-  achievements:
-  - id: 0
-    title: First Technique
-    description: Used your first cursed technique.
-    target: 1
-  - id: 1
-    title: Exorcist
-    description: Exorcised your first cursed spirit.
-    target: 1
-  - id: 2
-    title: Urban Renewal
-    description: Destroyed 10 buildings in Shibuya.
-    target: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -72562,3 +72665,4 @@ SceneRoots:
   - {fileID: 777500002}
   - {fileID: 777600002}
   - {fileID: 777700002}
+  - {fileID: 546087768}
