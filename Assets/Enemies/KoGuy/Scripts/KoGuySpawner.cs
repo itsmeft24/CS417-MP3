@@ -6,6 +6,7 @@ using UnityEngine;
 /// </summary>
 public class KoGuySpawner : MonoBehaviour
 {
+    private const int SpawnPositionAttempts = 16;
     [Header("Spawner Settings")]
     public GameObject koGuyPrefab;
     public int maxAlive = 4;
@@ -62,13 +63,22 @@ public class KoGuySpawner : MonoBehaviour
             return;
 
         Vector3 center = transform.position;
-        float angle = Random.Range(0f, Mathf.PI * 2f);
-        float radius = Random.Range(minSpawnRadiusMeters, maxSpawnRadiusMeters) * worldScale;
-        Vector3 spawnPos = new Vector3(
-            center.x + Mathf.Cos(angle) * radius,
-            center.y,
-            center.z + Mathf.Sin(angle) * radius
-        );
+        Vector3 spawnPos = center;
+        bool foundOpenPosition = false;
+        for (int attempt = 0; attempt < SpawnPositionAttempts; attempt++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float radius = Random.Range(minSpawnRadiusMeters, maxSpawnRadiusMeters) * worldScale;
+            spawnPos = center + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+            if (KoGuyController.IsPositionClear(spawnPos, worldScale))
+            {
+                foundOpenPosition = true;
+                break;
+            }
+        }
+
+        if (!foundOpenPosition)
+            return;
 
         Quaternion spawnRot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         GameObject go = Instantiate(koGuyPrefab, spawnPos, spawnRot);

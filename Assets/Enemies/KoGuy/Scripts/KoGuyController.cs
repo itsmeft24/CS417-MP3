@@ -12,6 +12,16 @@ using UnityEngine;
 /// </summary>
 public class KoGuyController : MonoBehaviour
 {
+    private const float BodyRadiusMeters = 0.5f;
+    private const float BodyHeightMeters = 1.8f;
+    private const float FloorClearanceMeters = 0.08f;
+    private const float ObstacleClearanceMeters = 0.06f;
+    private const float PursuitHealthThreshold = 0.75f;
+    private const float FastHealthThreshold = 0.5f;
+    private const float FastSpeedMultiplier = 1.5f;
+    private const float PursuitStopDistanceMeters = 1.35f;
+    private static readonly float[] DetourAngles = { 45f, -45f, 90f, -90f };
+
     // Global zero-allocation registry for DismantleSlashProjectile hit detection
     public static readonly List<KoGuyController> ActiveEnemies = new List<KoGuyController>(8);
 
@@ -61,6 +71,8 @@ public class KoGuyController : MonoBehaviour
     {
         Vector3 dropPosition = transform.position;
         dropPosition.y = _groundY;
+        if (!IsPositionClear(dropPosition, _worldScale))
+            dropPosition = _lastClearGroundPosition;
         KoGuyExperienceOrb.Spawn(dropPosition, _worldScale);
         AnyHit?.Invoke(this);
         OnKilled?.Invoke(this);
@@ -68,6 +80,8 @@ public class KoGuyController : MonoBehaviour
     }
 
     private Vector3 _homeCenter;
+    private Vector3 _lastClearGroundPosition;
+    private bool _spawnAreaConfigured;
     private Vector3 _grazeTarget;
     private float _idleTimer;
     private float _fireTimer;
@@ -114,11 +128,15 @@ public class KoGuyController : MonoBehaviour
 
     private void Start()
     {
-        _homeCenter = transform.position;
-        _groundY = transform.position.y;
+        if (!_spawnAreaConfigured)
+        {
+            _homeCenter = transform.position;
+            _groundY = transform.position.y;
+            DetectWorldScale();
+        }
+        _lastClearGroundPosition = transform.position;
         _animator = GetComponentInChildren<Animator>();
         SetRunningAnimation(false);
-        DetectWorldScale();
 
         if (PlayerStats.Active != null)
             _sukunaTransform = PlayerStats.Active.transform;
@@ -145,6 +163,7 @@ public class KoGuyController : MonoBehaviour
 
     public void ConfigureSpawnArea(Vector3 center, float groundY, float worldScale, Transform sukuna)
     {
+        _spawnAreaConfigured = true;
         _homeCenter = center;
         _groundY = groundY;
         _worldScale = worldScale;
@@ -190,7 +209,8 @@ public class KoGuyController : MonoBehaviour
             return;
         }
 
-        UpdateGrazing(dt);
+        PlayerStats player = PlayerStats.Active;
+        UpdateGroundMovement(dt, player);
         UpdateShooting(dt);
     }
 
@@ -402,7 +422,12 @@ public class KoGuyController : MonoBehaviour
         }
         _receivedForceThisFrame = false;
 
-        transform.position += _externalVelocity * dt;
+        Vector3 displacement = _externalVelocity * dt;
+        displacement.y = Mathf.Max(displacement.y, _groundY - transform.position.y);
+        transform.position += LimitMovement(displacement, out Vector3 obstacleNormal);
+        if (obstacleNormal != Vector3.zero && Vector3.Dot(_externalVelocity, obstacleNormal) < 0f)
+            _externalVelocity = Vector3.ProjectOnPlane(_externalVelocity, obstacleNormal);
+        RememberClearGroundPosition();
 
         // Ground collision
         if (transform.position.y <= _groundY)
@@ -426,37 +451,104 @@ public class KoGuyController : MonoBehaviour
         }
     }
 
-    private void UpdateGrazing(float dt)
+    private void UpdateGroundMovement(float dt, PlayerStats player)
     {
-        if (_idleTimer > 0f)
+        bool pursuing = player != null && player.health > 0f && player.HealthNormalized <= PursuitHealthThreshold;
+        if (!pursuing && _idleTimer > 0f)
         {
             SetRunningAnimation(false);
             _idleTimer -= dt;
             return;
         }
 
-        Vector3 toTarget = _grazeTarget - transform.position;
+        Vector3 target = pursuing ? player.transform.position : _grazeTarget;
+        Vector3 toTarget = target - transform.position;
         toTarget.y = 0f;
         float dist = toTarget.magnitude;
 
-        if (dist < 0.6f * _worldScale)
+        float stopDistance = (pursuing ? PursuitStopDistanceMeters : 0.6f) * _worldScale;
+        if (dist <= stopDistance)
         {
             SetRunningAnimation(false);
-            _idleTimer = UnityEngine.Random.Range(minIdleTime, maxIdleTime);
-            PickNewGrazeTarget();
+            if (!pursuing)
+            {
+                _idleTimer = UnityEngine.Random.Range(minIdleTime, maxIdleTime);
+                PickNewGrazeTarget();
+            }
             return;
         }
 
-        SetRunningAnimation(true);
         Vector3 moveDir = toTarget / dist;
-        Quaternion desiredRot = Quaternion.LookRotation(moveDir, Vector3.up);
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, turnSpeedDegPerSec * dt);
+        float speedMultiplier = pursuing && player.HealthNormalized <= FastHealthThreshold ? FastSpeedMultiplier : 1f;
+        float step = Mathf.Min(grazeSpeedMetersPerSec * speedMultiplier * _worldScale * dt, dist - stopDistance);
+        Vector3 movement = LimitMovement(moveDir * step, out _);
+        if (movement.sqrMagnitude < step * step * 0.99f)
+        {
+            foreach (float angle in DetourAngles)
+            {
+                Vector3 detour = Quaternion.AngleAxis(angle, Vector3.up) * moveDir * step;
+                Vector3 available = LimitMovement(detour, out _);
+                if (available.sqrMagnitude <= movement.sqrMagnitude)
+                    continue;
+                movement = available;
+                if (movement.sqrMagnitude >= step * step * 0.99f)
+                    break;
+            }
+        }
 
-        float step = grazeSpeedMetersPerSec * _worldScale * dt;
-        transform.position += transform.forward * Mathf.Min(step, dist);
-        Vector3 pos = transform.position;
-        pos.y = _groundY;
-        transform.position = pos;
+        bool moving = movement.sqrMagnitude > 0.0001f;
+        SetRunningAnimation(moving);
+        if (!moving && !pursuing)
+            PickNewGrazeTarget();
+
+        Vector3 facing = pursuing || !moving ? moveDir : movement.normalized;
+        Quaternion desiredRot = Quaternion.LookRotation(facing, Vector3.up);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, turnSpeedDegPerSec * dt);
+        transform.position += movement;
+        if (moving)
+            _lastClearGroundPosition = transform.position;
+    }
+
+    internal static bool IsPositionClear(Vector3 position, float worldScale)
+    {
+        GetBodyCapsule(position, worldScale, out Vector3 bottom, out Vector3 top, out float radius);
+        return !Physics.CheckCapsule(bottom, top, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    private static void GetBodyCapsule(Vector3 position, float scale, out Vector3 bottom, out Vector3 top, out float radius)
+    {
+        radius = BodyRadiusMeters * scale;
+        bottom = position + Vector3.up * ((FloorClearanceMeters + BodyRadiusMeters) * scale);
+        top = position + Vector3.up * ((BodyHeightMeters - BodyRadiusMeters) * scale);
+    }
+
+    private Vector3 LimitMovement(Vector3 displacement, out Vector3 obstacleNormal)
+    {
+        obstacleNormal = Vector3.zero;
+        float distance = displacement.magnitude;
+        if (distance <= Mathf.Epsilon)
+            return Vector3.zero;
+
+        Vector3 direction = displacement / distance;
+        float clearance = ObstacleClearanceMeters * _worldScale;
+        GetBodyCapsule(transform.position, _worldScale, out Vector3 bottom, out Vector3 top, out float radius);
+        if (Physics.CapsuleCast(bottom, top, radius, direction, out RaycastHit hit,
+                distance + clearance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            obstacleNormal = hit.normal;
+            displacement = direction * Mathf.Max(0f, hit.distance - clearance);
+        }
+
+        // Sweeps skip colliders that already overlap the capsule, such as newly fallen rubble.
+        return IsPositionClear(transform.position + displacement, _worldScale) ? displacement : Vector3.zero;
+    }
+
+    private void RememberClearGroundPosition()
+    {
+        Vector3 position = transform.position;
+        position.y = _groundY;
+        if (IsPositionClear(position, _worldScale))
+            _lastClearGroundPosition = position;
     }
 
     private void PickNewGrazeTarget()
@@ -509,7 +601,7 @@ public class KoGuyController : MonoBehaviour
         proj.Initialize(
             transform.forward,
             projectileSpeedMetersPerSec * _worldScale,
-            _sukunaTransform,
+            PlayerStats.Active != null ? PlayerStats.Active.transform : _sukunaTransform,
             sukunaHitRadiusMeters * _worldScale,
             8f
         );
