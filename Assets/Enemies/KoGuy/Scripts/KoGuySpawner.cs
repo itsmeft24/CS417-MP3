@@ -23,6 +23,19 @@ public class KoGuySpawner : MonoBehaviour
     private float _respawnTimer;
     private float _resumeSpawningAt;
 
+    /// <summary>True once the timed race has ended: no more Ko-Guys spawn.</summary>
+    public static bool SpawningHalted { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => SpawningHalted = false;
+
+    /// <summary>Ends the hunt for good: removes every Ko-Guy, projectile and uncollected EXP orb and stops spawning.</summary>
+    public static void StopSpawningAndClear()
+    {
+        SpawningHalted = true;
+        ClearWaveAfterDefeat();
+    }
+
     public static void ClearWaveAfterDefeat()
     {
         foreach (KoGuySpawner spawner in FindObjectsByType<KoGuySpawner>(FindObjectsSortMode.None))
@@ -71,7 +84,7 @@ public class KoGuySpawner : MonoBehaviour
                 _alive.RemoveAt(i);
         }
 
-        if (_alive.Count >= maxAlive || koGuyPrefab == null || Time.time < _resumeSpawningAt)
+        if (SpawningHalted || _alive.Count >= maxAlive || koGuyPrefab == null || Time.time < _resumeSpawningAt)
             return;
 
         _respawnTimer += Time.deltaTime;

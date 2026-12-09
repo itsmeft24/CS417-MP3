@@ -11,6 +11,10 @@ public class KoGuyExperienceOrb : MonoBehaviour
 
     public static void Spawn(Vector3 groundPosition, float worldScale)
     {
+        // The timed race is over: no new EXP can be earned.
+        if (KoGuySpawner.SpawningHalted)
+            return;
+
         GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         sphere.name = "Ko-Guy EXP Orb";
         sphere.GetComponent<SphereCollider>().enabled = false;
