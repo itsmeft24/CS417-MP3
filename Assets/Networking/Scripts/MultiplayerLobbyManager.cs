@@ -113,6 +113,7 @@ namespace JJK.Networking
             {
                 _menu.OnCreateRoomRequested += HandleCreateRoomRequested;
                 _menu.OnJoinRoomRequested += HandleJoinRoomRequested;
+                _menu.OnDirectJoinIpRequested += HandleDirectJoinIpRequested;
                 _menu.OnCancelHostRequested += HandleCancelHostRequested;
             }
             if (_session != null)
@@ -125,6 +126,7 @@ namespace JJK.Networking
             {
                 _menu.OnCreateRoomRequested -= HandleCreateRoomRequested;
                 _menu.OnJoinRoomRequested -= HandleJoinRoomRequested;
+                _menu.OnDirectJoinIpRequested -= HandleDirectJoinIpRequested;
                 _menu.OnCancelHostRequested -= HandleCancelHostRequested;
             }
             if (_session != null)
@@ -246,6 +248,18 @@ namespace JJK.Networking
                 CleanupTransport();
                 _menu.ShowBrowseWithStatus($"Could not connect to \"{room.RoomName}\".");
             }
+        }
+
+        private void HandleDirectJoinIpRequested(string hostIp)
+        {
+            HandleJoinRoomRequested(new DiscoveredLanRoom
+            {
+                RoomName = hostIp,
+                HostIp = hostIp,
+                HostTcpPort = LanNetworkTransport.DefaultTcpPort,
+                HostUdpPort = LanNetworkTransport.DefaultUdpPort,
+                PlayerCount = 1
+            });
         }
 
         // ------------------------------------------------------------------ Connection & Clock Sync

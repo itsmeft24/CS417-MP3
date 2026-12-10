@@ -20,6 +20,7 @@ namespace JJK.Networking
 
         public event Action<string> OnCreateRoomRequested;
         public event Action<DiscoveredLanRoom> OnJoinRoomRequested;
+        public event Action<string> OnDirectJoinIpRequested;
         public event Action OnCancelHostRequested;
 
         [Header("Placement (real-world meters, auto-scaled)")]
@@ -53,6 +54,7 @@ namespace JJK.Networking
         // Live references updated without full rebuild
         private Text _inputValueText;
         private VrButton _createButton;
+        private VrButton _directJoinButton;
         private Text _waitingDotsText;
         private Text _emptyRoomsText;
         private readonly List<RoomRowWidgets> _roomRows = new List<RoomRowWidgets>(MaxVisibleRooms);
@@ -72,7 +74,7 @@ namespace JJK.Networking
             new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
             new[] { "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P" },
             new[] { "A", "S", "D", "F", "G", "H", "J", "K", "L" },
-            new[] { "Z", "X", "C", "V", "B", "N", "M", "-", "_" }
+            new[] { "Z", "X", "C", "V", "B", "N", "M", ".", "-" }
         };
 
         private void Awake()
@@ -374,10 +376,14 @@ namespace JJK.Networking
             CreateKeyButton(_canvasRect, "Key_Bksp", "BKSP", leftX + spaceW + keyGap, ctrlY, bkspW, keyH, p, BackspaceChar);
             CreateKeyButton(_canvasRect, "Key_Clear", "CLEAR", leftX + spaceW + bkspW + keyGap * 2f, ctrlY, clearW, keyH, p, ClearRoomName);
 
-            // Create Room primary CTA button
+            // Create Room + Direct IP Join CTA buttons
             float ctaY = ctrlY + keyH + 20f;
+            float createW = leftW * 0.62f;
+            float directW = leftW - createW - 12f;
             _createButton = CreateActionButton(_canvasRect, "Btn_CreateRoom", UiTheme.Caps("Create Room"),
-                leftX, ctaY, leftW, 64f, p, primary: true, onClick: HandleCreateRoomClicked);
+                leftX, ctaY, createW, 64f, p, primary: true, onClick: HandleCreateRoomClicked);
+            _directJoinButton = CreateActionButton(_canvasRect, "Btn_DirectJoinIp", UiTheme.Caps("Join By IP"),
+                leftX + createW + 12f, ctaY, directW, 64f, p, primary: false, onClick: HandleDirectJoinIpClicked);
             UpdateCreateButtonState();
 
             if (!string.IsNullOrEmpty(_statusMessage))
@@ -533,11 +539,19 @@ namespace JJK.Networking
 
         private void UpdateCreateButtonState()
         {
-            if (_createButton == null)
-                return;
-            bool valid = !string.IsNullOrWhiteSpace(_roomNameInput);
-            _createButton.interactable = valid;
-            _createButton.RefreshVisual();
+            string trimmed = _roomNameInput.Trim();
+            if (_createButton != null)
+            {
+                _createButton.interactable = !string.IsNullOrEmpty(trimmed);
+                _createButton.RefreshVisual();
+            }
+            if (_directJoinButton != null)
+            {
+                bool isIp = System.Net.IPAddress.TryParse(trimmed, out var ip) &&
+                            ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork;
+                _directJoinButton.interactable = isIp;
+                _directJoinButton.RefreshVisual();
+            }
         }
 
         private void HandleCreateRoomClicked()
@@ -546,6 +560,16 @@ namespace JJK.Networking
             if (string.IsNullOrEmpty(trimmed))
                 return;
             OnCreateRoomRequested?.Invoke(trimmed);
+        }
+
+        private void HandleDirectJoinIpClicked()
+        {
+            string trimmed = _roomNameInput.Trim();
+            if (System.Net.IPAddress.TryParse(trimmed, out var ip) &&
+                ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            {
+                OnDirectJoinIpRequested?.Invoke(trimmed);
+            }
         }
 
         private void HandleJoinRoomClicked(int slotIndex)

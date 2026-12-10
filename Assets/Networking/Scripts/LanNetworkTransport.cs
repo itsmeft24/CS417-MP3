@@ -15,6 +15,9 @@ namespace JJK.Networking
     /// </summary>
     public class LanNetworkTransport : INetworkTransport, IDisposable
     {
+        public const int DefaultTcpPort = 47778;
+        public const int DefaultUdpPort = 47779;
+
         private const int MaxPacketBytes = 65536;
         private const int MaxUdpPayloadBytes = 1280;
 
@@ -46,18 +49,33 @@ namespace JJK.Networking
         public event Action OnPeerDisconnected;
 
         /// <summary>Starts listening for a single incoming 1v1 peer on LAN.</summary>
-        public bool StartHost(int preferredTcpPort = 0)
+        public bool StartHost(int preferredTcpPort = DefaultTcpPort, int preferredUdpPort = DefaultUdpPort)
         {
             Disconnect();
             IsHost = true;
 
             try
             {
-                _tcpListener = new TcpListener(IPAddress.Any, preferredTcpPort);
-                _tcpListener.Start(1);
+                try
+                {
+                    _tcpListener = new TcpListener(IPAddress.Any, preferredTcpPort);
+                    _tcpListener.Start(1);
+                }
+                catch
+                {
+                    _tcpListener = new TcpListener(IPAddress.Any, 0);
+                    _tcpListener.Start(1);
+                }
                 LocalTcpPort = ((IPEndPoint)_tcpListener.LocalEndpoint).Port;
 
-                _udpClient = new UdpClient(0);
+                try
+                {
+                    _udpClient = new UdpClient(preferredUdpPort);
+                }
+                catch
+                {
+                    _udpClient = new UdpClient(0);
+                }
                 LocalUdpPort = ((IPEndPoint)_udpClient.Client.LocalEndPoint).Port;
 
                 _running = true;
