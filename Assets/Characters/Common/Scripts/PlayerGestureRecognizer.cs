@@ -245,8 +245,15 @@ public class PlayerGestureRecognizer : MonoBehaviour
         }
     }
 
+    private float _leftPunchCooldownUntil;
+    private float _rightPunchCooldownUntil;
+    private const float PvpPunchCooldownSeconds = 0.35f;
+
     private void CheckFistHits()
     {
+        if (JJK.Networking.MultiplayerCombatEvents.IsInputFrozen)
+            return;
+
         Vector3 playerPosition = transform.position;
         Vector3 leftHandPosition = _lHand != null ? _lHand.position : playerPosition;
         Vector3 rightHandPosition = _rHand != null ? _rHand.position : playerPosition;
@@ -255,9 +262,9 @@ public class PlayerGestureRecognizer : MonoBehaviour
         {
             Vector3 playerMovement = playerPosition - _previousPlayerPosition;
             if (isLeftFist && _lHand != null)
-                CheckPunch(_previousLeftHandPosition, leftHandPosition, playerMovement);
+                CheckPunch(_previousLeftHandPosition, leftHandPosition, playerMovement, isLeftHand: true);
             if (isRightFist && _rHand != null)
-                CheckPunch(_previousRightHandPosition, rightHandPosition, playerMovement);
+                CheckPunch(_previousRightHandPosition, rightHandPosition, playerMovement, isLeftHand: false);
         }
 
         _previousPlayerPosition = playerPosition;
@@ -266,7 +273,7 @@ public class PlayerGestureRecognizer : MonoBehaviour
         _hasPreviousPunchPose = true;
     }
 
-    private void CheckPunch(Vector3 previousHand, Vector3 currentHand, Vector3 playerMovement)
+    private void CheckPunch(Vector3 previousHand, Vector3 currentHand, Vector3 playerMovement, bool isLeftHand)
     {
         // Account for the avatar's movement before testing for a swing.
         Vector3 start = previousHand + playerMovement;
@@ -276,6 +283,31 @@ public class PlayerGestureRecognizer : MonoBehaviour
         float maximumStep = MaximumPunchStepMeters * _worldScale;
         if (distanceSquared <= minimumStep * minimumStep || distanceSquared > maximumStep * maximumStep)
             return;
+
+        // PvP: check punch against remote opponent (deals 5 damage + builds combo)
+        if (JJK.Networking.MultiplayerCombatEvents.IsMultiplayerActive)
+        {
+            float now = Time.time;
+            float cooldownUntil = isLeftHand ? _leftPunchCooldownUntil : _rightPunchCooldownUntil;
+            var remote = JJK.Networking.RemotePlayerAvatarController.ActiveRemote;
+            if (remote != null && now >= cooldownUntil)
+            {
+                Vector3 center = remote.WorldCenter;
+                float alongSwing = Mathf.Clamp01(Vector3.Dot(center - start, swing) / distanceSquared);
+                Vector3 contact = start + swing * alongSwing;
+                float radius = remote.WorldHitRadius + 0.28f * _worldScale;
+                if ((center - contact).sqrMagnitude <= radius * radius)
+                {
+                    if (isLeftHand) _leftPunchCooldownUntil = now + PvpPunchCooldownSeconds;
+                    else _rightPunchCooldownUntil = now + PvpPunchCooldownSeconds;
+
+                    JJK.Networking.MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(
+                        JJK.Networking.RemoteTechniqueKind.None,
+                        JJK.Networking.MultiplayerCombatEvents.AttackDamageAmount);
+                }
+            }
+            return;
+        }
 
         var enemies = KoGuyController.ActiveEnemies;
         for (int i = enemies.Count - 1; i >= 0; i--)

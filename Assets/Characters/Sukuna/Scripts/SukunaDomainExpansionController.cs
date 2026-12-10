@@ -52,6 +52,7 @@ public class SukunaDomainExpansionController : MonoBehaviour
     private Vector3 _targetPos;
     private float _elapsed;
     private bool _active;
+    private bool _isRemoteReplica;
     private bool _snappedToAnchor;
     private float _slashAccumulator;
     private bool _nextSpawnLeft = true;
@@ -84,15 +85,17 @@ public class SukunaDomainExpansionController : MonoBehaviour
         float groundY,
         float worldScale,
         Transform xrOrigin,
-        Transform xrCamera)
+        Transform xrCamera,
+        bool isRemoteReplica = false)
     {
         if (casterAnchor == null)
             casterAnchor = transform.Find("CasterAnchor");
 
+        _isRemoteReplica = isRemoteReplica;
         _worldScale = Mathf.Max(1f, worldScale);
         _groundY = groundY;
-        _xrOrigin = xrOrigin;
-        _xrCamera = xrCamera;
+        _xrOrigin = isRemoteReplica ? null : xrOrigin;
+        _xrCamera = isRemoteReplica ? null : xrCamera;
         if (_xrOrigin != null)
         {
             _preDomainOriginY = _xrOrigin.position.y;
@@ -115,7 +118,7 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (_active)
+        if (_active && !_isRemoteReplica)
             MultiplayerCombatEvents.RaiseLocalDomainEnded();
 
         // Snap player back down to their pre-domain ground height (preserving CharacterHeightAdjuster offset)
@@ -205,8 +208,8 @@ public class SukunaDomainExpansionController : MonoBehaviour
         // 3. Smoothly tint the skybox dark red
         UpdateSkyboxDarkRedTint();
 
-        // 4. Once shrine has mostly risen, rain Dismantle & Cleave slashes to the left and right of Sukuna
-        if (riseT >= 0.7f)
+        // 4. Once shrine has mostly risen, rain Dismantle & Cleave slashes (local caster only; remote receives AttackSpawnEvent)
+        if (!_isRemoteReplica && riseT >= 0.7f)
             UpdateSlashBarrage(dt);
     }
 
@@ -292,6 +295,10 @@ public class SukunaDomainExpansionController : MonoBehaviour
         Vector3 slashAxis = (perpA * Mathf.Cos(angleRad) + perpB * Mathf.Sin(angleRad)).normalized;
 
         bool spawnGrid = Random.value < cleaveGridChance;
+        MultiplayerCombatEvents.RaiseLocalAttackSpawned(
+            spawnGrid ? RemoteTechniqueKind.Cleave : RemoteTechniqueKind.Dismantle,
+            spawnPos, travelDir, slashAxis);
+
         if (spawnGrid)
         {
             GameObject go = new GameObject("Shrine_CleaveGrid");

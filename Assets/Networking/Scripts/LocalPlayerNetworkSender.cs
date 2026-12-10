@@ -47,6 +47,7 @@ namespace JJK.Networking
             MultiplayerCombatEvents.OnLocalAttackSpawned += HandleLocalAttackSpawned;
             MultiplayerCombatEvents.OnLocalAttackHitRemotePlayer += HandleLocalAttackHitRemotePlayer;
             MultiplayerCombatEvents.OnLocalRedCarvedStaticObject += HandleLocalRedCarvedStaticObject;
+            MultiplayerCombatEvents.OnLocalDomainSpawned += HandleLocalDomainSpawned;
             MultiplayerCombatEvents.OnLocalDomainEnded += HandleLocalDomainEnded;
             ShibuyaSliceableBuilding.AnyBuildingSlicedForNetwork += HandleBuildingSlicedForNetwork;
         }
@@ -56,6 +57,7 @@ namespace JJK.Networking
             MultiplayerCombatEvents.OnLocalAttackSpawned -= HandleLocalAttackSpawned;
             MultiplayerCombatEvents.OnLocalAttackHitRemotePlayer -= HandleLocalAttackHitRemotePlayer;
             MultiplayerCombatEvents.OnLocalRedCarvedStaticObject -= HandleLocalRedCarvedStaticObject;
+            MultiplayerCombatEvents.OnLocalDomainSpawned -= HandleLocalDomainSpawned;
             MultiplayerCombatEvents.OnLocalDomainEnded -= HandleLocalDomainEnded;
             ShibuyaSliceableBuilding.AnyBuildingSlicedForNetwork -= HandleBuildingSlicedForNetwork;
             UnbindLocalCharacter();
@@ -290,6 +292,24 @@ namespace JJK.Networking
                 RayOrigin = rayOrigin,
                 RayDirection = rayDir,
                 HoleRadius = holeRadius
+            };
+            _writeStream.SetLength(0);
+            _writeStream.Position = 0;
+            pkt.Write(_writer);
+            _writer.Flush();
+            _transport.Send(_writeStream.ToArray(), reliable: true);
+        }
+
+        private void HandleLocalDomainSpawned(PlayableCharacter caster, Vector3 rootPos, Quaternion rootRot)
+        {
+            if (_transport == null || !_transport.IsConnected)
+                return;
+
+            var pkt = new DomainSpawnPacket
+            {
+                Caster = caster,
+                RootPosition = rootPos,
+                RootRotation = rootRot
             };
             _writeStream.SetLength(0);
             _writeStream.Position = 0;

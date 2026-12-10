@@ -20,6 +20,12 @@ namespace JJK.Networking
         /// <summary>True during the pre-match blackout & 5-second countdown so neither player moves or attacks early.</summary>
         public static bool IsMatchCountdownFrozen;
 
+        /// <summary>True when the local player is stunned inside the opponent's Unlimited Void Domain Expansion.</summary>
+        public static bool IsStunnedByUnlimitedVoid;
+
+        /// <summary>True whenever local movement, punching, and techniques must be frozen.</summary>
+        public static bool IsInputFrozen => IsMatchCountdownFrozen || IsStunnedByUnlimitedVoid;
+
         /// <summary>Fired by the local attacker when one of their attacks hits the remote opponent: (technique, damage).</summary>
         public static event Action<RemoteTechniqueKind, float> OnLocalAttackHitRemotePlayer;
 
@@ -31,6 +37,9 @@ namespace JJK.Networking
 
         /// <summary>Fired when a local Domain Expansion starts.</summary>
         public static event Action OnLocalDomainStarted;
+
+        /// <summary>Fired when a local Domain Expansion spawns its world prefab: (character, rootPos, rootRot).</summary>
+        public static event Action<PlayableCharacter, Vector3, Quaternion> OnLocalDomainSpawned;
 
         /// <summary>Fired when a local Domain Expansion finishes/dispels.</summary>
         public static event Action OnLocalDomainEnded;
@@ -44,10 +53,12 @@ namespace JJK.Networking
             IsMultiplayerActive = false;
             IsAnyDomainActive = false;
             IsMatchCountdownFrozen = false;
+            IsStunnedByUnlimitedVoid = false;
             OnLocalAttackHitRemotePlayer = null;
             OnLocalAttackSpawned = null;
             OnLocalRedCarvedStaticObject = null;
             OnLocalDomainStarted = null;
+            OnLocalDomainSpawned = null;
             OnLocalDomainEnded = null;
             OnLocalPlayerDied = null;
         }
@@ -63,6 +74,9 @@ namespace JJK.Networking
 
         public static void RaiseLocalDomainStarted()
             => OnLocalDomainStarted?.Invoke();
+
+        public static void RaiseLocalDomainSpawned(PlayableCharacter character, Vector3 rootPos, Quaternion rootRot)
+            => OnLocalDomainSpawned?.Invoke(character, rootPos, rootRot);
 
         public static void RaiseLocalDomainEnded()
             => OnLocalDomainEnded?.Invoke();

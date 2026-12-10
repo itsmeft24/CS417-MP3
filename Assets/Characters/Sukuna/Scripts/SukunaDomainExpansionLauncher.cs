@@ -88,8 +88,8 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
         if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
-        // Domain Clash lockout: cannot open a Domain while either player's Domain is already active
-        if (MultiplayerCombatEvents.IsAnyDomainActive)
+        // Domain Clash lockout & stun/countdown freeze
+        if (MultiplayerCombatEvents.IsAnyDomainActive || MultiplayerCombatEvents.IsInputFrozen)
             return;
 
         if (_stats == null || !_stats.HasDomainExpansion || !_stats.TrySpendFullCombo())
@@ -129,5 +129,6 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
             ctrl = domainGo.AddComponent<SukunaDomainExpansionController>();
 
         ctrl.BeginDomain(targetRootPos, domainRot, groundY, _worldScale, xrOriginTransform, xrCamera);
+        MultiplayerCombatEvents.RaiseLocalDomainSpawned(PlayableCharacter.Sukuna, targetRootPos, domainRot);
     }
 }

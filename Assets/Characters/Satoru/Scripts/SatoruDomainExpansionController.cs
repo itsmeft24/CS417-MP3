@@ -42,6 +42,10 @@ public class SatoruDomainExpansionController : MonoBehaviour
     [Tooltip("Prefab-local Roll axis for Hemisphere & Circle (X points from (-800,0,0) through CasterAnchor to center).")]
     public Vector3 rollAxisLocal = Vector3.right;
 
+    [Header("Networking")]
+    [Tooltip("True when spawned on the opponent's screen to visualize and stun them inside Unlimited Void.")]
+    public bool isRemoteReplica = false;
+
     [Header("Runtime / Preview State")]
     [SerializeField, HideInInspector] private float _elapsedTime;
     [SerializeField, HideInInspector] private bool _isPlaying;
@@ -116,13 +120,36 @@ public class SatoruDomainExpansionController : MonoBehaviour
         }
 
         EvaluateAtTime(_elapsedTime);
-        FreezeKoGuysInsideBarrier();
+        if (isRemoteReplica)
+            UpdateRemoteOpponentStun();
+        else
+            FreezeKoGuysInsideBarrier();
 
         // Once the expanding white circle engulfs the sphere, turn the entire Shibuya landscape & floor invisible
         if (!_worldHidden && _elapsedTime >= Mathf.Max(0.01f, whiteExpandDuration))
         {
             HideWorldLandscapeAndFloor();
         }
+    }
+
+    private void UpdateRemoteOpponentStun()
+    {
+        if (domainBarrierRenderer == null)
+        {
+            MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = true;
+            return;
+        }
+
+        Vector3 localPos = PlayerLocomotion.Active != null
+            ? PlayerLocomotion.Active.WorldCenter
+            : (Camera.main != null ? Camera.main.transform.position : Vector3.zero);
+
+        Transform barrierTf = domainBarrierRenderer.transform;
+        float barrierRadius = 0.5f * Mathf.Max(
+            Mathf.Abs(barrierTf.lossyScale.x),
+            Mathf.Max(Mathf.Abs(barrierTf.lossyScale.y), Mathf.Abs(barrierTf.lossyScale.z)));
+        bool inside = (localPos - barrierTf.position).sqrMagnitude <= barrierRadius * barrierRadius;
+        MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = inside;
     }
 
     /// <summary>Records the player's XR Origin & pre-domain ground height so dispelling snaps them cleanly back.</summary>
@@ -138,8 +165,13 @@ public class SatoruDomainExpansionController : MonoBehaviour
 
     private void OnDisable()
     {
-        if (Application.isPlaying && _isPlaying)
-            MultiplayerCombatEvents.RaiseLocalDomainEnded();
+        if (Application.isPlaying)
+        {
+            if (isRemoteReplica)
+                MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = false;
+            else if (_isPlaying)
+                MultiplayerCombatEvents.RaiseLocalDomainEnded();
+        }
 
         if (Application.isPlaying && _hasSavedOriginY && _xrOrigin != null)
         {

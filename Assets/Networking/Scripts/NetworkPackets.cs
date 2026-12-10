@@ -21,7 +21,8 @@ namespace JJK.Networking
         MatchStartSchedule = 13,
         UdpEndpointHello = 14,
         MatchRematchVote = 15,
-        MatchQuitToLobby = 16
+        MatchQuitToLobby = 16,
+        DomainSpawnEvent = 17
     }
 
     public enum RemoteTechniqueKind : byte
@@ -337,6 +338,35 @@ namespace JJK.Networking
         {
             CountdownStartHostUtcTicks = r.ReadInt64();
             CountdownDurationSeconds = r.ReadSingle();
+        }
+    }
+
+    /// <summary>
+    /// Reliable Domain Expansion world spawn packet so the opponent sees Malevolent Shrine
+    /// or Unlimited Void at the exact world position & orientation.
+    /// </summary>
+    public struct DomainSpawnPacket
+    {
+        public PlayableCharacter Caster;
+        public Vector3 RootPosition;
+        public Quaternion RootRotation;
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write((byte)NetworkMessageType.DomainSpawnEvent);
+            w.Write((byte)Caster);
+            PlayerPoseSnapshot.WriteVector3(w, RootPosition);
+            w.Write(RootRotation.x);
+            w.Write(RootRotation.y);
+            w.Write(RootRotation.z);
+            w.Write(RootRotation.w);
+        }
+
+        public void ReadBody(BinaryReader r)
+        {
+            Caster = (PlayableCharacter)r.ReadByte();
+            RootPosition = PlayerPoseSnapshot.ReadVector3(r);
+            RootRotation = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
         }
     }
 }

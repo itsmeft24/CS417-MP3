@@ -44,6 +44,7 @@ namespace JJK.Networking
 
         private bool _localDomainActive;
         private bool _remoteDomainActive;
+        private GameObject _activeRemoteDomain;
 
         public RemotePlayerAvatarController RemoteAvatar => _remoteAvatar;
 
@@ -140,8 +141,10 @@ namespace JJK.Networking
 
             _localDomainActive = false;
             _remoteDomainActive = false;
+            DestroyActiveRemoteDomain();
             MultiplayerCombatEvents.IsMultiplayerActive = false;
             MultiplayerCombatEvents.IsAnyDomainActive = false;
+            MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = false;
         }
 
         private void HandlePeerConnected()
@@ -153,6 +156,7 @@ namespace JJK.Networking
         private void HandlePeerDisconnected()
         {
             _remoteDomainActive = false;
+            DestroyActiveRemoteDomain();
             UpdateDomainLockoutFlag();
 
             if (_remoteAvatar != null)
@@ -224,6 +228,13 @@ namespace JJK.Networking
                                 holeEvt.TargetHierarchyPath, holeEvt.RayOrigin, holeEvt.RayDirection, holeEvt.HoleRadius);
                         break;
 
+                    case NetworkMessageType.DomainSpawnEvent:
+                        var domEvt = new DomainSpawnPacket();
+                        domEvt.ReadBody(reader);
+                        if (!enableLocalLoopbackMirror)
+                            SpawnRemoteDomainReplica(in domEvt);
+                        break;
+
                     case NetworkMessageType.TechniqueEvent:
                     case NetworkMessageType.DamageEvent:
                     case NetworkMessageType.DomainCastEvent:
@@ -274,6 +285,7 @@ namespace JJK.Networking
 
                 case NetworkMessageType.DomainEndedEvent:
                     _remoteDomainActive = false;
+                    DestroyActiveRemoteDomain();
                     UpdateDomainLockoutFlag();
                     break;
 
@@ -294,6 +306,56 @@ namespace JJK.Networking
                     }
                     break;
             }
+        }
+
+        private void SpawnRemoteDomainReplica(in DomainSpawnPacket dom)
+        {
+            DestroyActiveRemoteDomain();
+            _remoteDomainActive = true;
+            UpdateDomainLockoutFlag();
+
+            if (dom.Caster == PlayableCharacter.Gojo)
+            {
+                var launcher = FindAnyObjectByType<SatoruDomainExpansionLauncher>(FindObjectsInactive.Include);
+                GameObject prefab = launcher != null ? launcher.domainExpansionPrefab : null;
+                if (prefab == null)
+                    return;
+
+                _activeRemoteDomain = Instantiate(prefab, dom.RootPosition, dom.RootRotation);
+                var ctrl = _activeRemoteDomain.GetComponent<SatoruDomainExpansionController>()
+                           ?? _activeRemoteDomain.AddComponent<SatoruDomainExpansionController>();
+                ctrl.isRemoteReplica = true;
+                ctrl.PlayFromStart();
+            }
+            else
+            {
+                var launcher = FindAnyObjectByType<SukunaDomainExpansionLauncher>(FindObjectsInactive.Include);
+                GameObject prefab = launcher != null ? launcher.domainExpansionPrefab : null;
+                if (prefab == null)
+                    return;
+
+                _activeRemoteDomain = Instantiate(prefab, dom.RootPosition, dom.RootRotation);
+                var ctrl = _activeRemoteDomain.GetComponent<SukunaDomainExpansionController>()
+                           ?? _activeRemoteDomain.AddComponent<SukunaDomainExpansionController>();
+                ctrl.BeginDomain(
+                    dom.RootPosition,
+                    dom.RootRotation,
+                    dom.RootPosition.y,
+                    worldScale,
+                    xrOrigin: null,
+                    xrCamera: null,
+                    isRemoteReplica: true);
+            }
+        }
+
+        private void DestroyActiveRemoteDomain()
+        {
+            if (_activeRemoteDomain != null)
+            {
+                Destroy(_activeRemoteDomain);
+                _activeRemoteDomain = null;
+            }
+            MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = false;
         }
 
         private void SpawnRemoteAttackReplica(in AttackSpawnEvent atk)

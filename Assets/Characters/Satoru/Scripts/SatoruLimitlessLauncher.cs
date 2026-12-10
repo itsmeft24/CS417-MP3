@@ -166,7 +166,7 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
     private void LaunchBlue()
     {
-        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+        if (MultiplayerCombatEvents.IsInputFrozen)
             return;
 
         if (xrCamera == null && gestureRecognizer != null)
@@ -216,7 +216,7 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
     private void LaunchRed()
     {
-        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+        if (MultiplayerCombatEvents.IsInputFrozen)
             return;
 
         if (xrCamera == null && gestureRecognizer != null)

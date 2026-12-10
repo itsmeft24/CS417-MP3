@@ -494,6 +494,7 @@ namespace JJK.Networking
             MultiplayerCombatEvents.IsMultiplayerActive = false;
             MultiplayerCombatEvents.IsAnyDomainActive = false;
             MultiplayerCombatEvents.IsMatchCountdownFrozen = false;
+            MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = false;
 
             // Reload scene cleanly (restores buildings, kills KoGuySpawner, opens Room Select lobby)
             MultiplayerModeState.EnterNetplayLobbyAndReloadScene();
@@ -508,6 +509,7 @@ namespace JJK.Networking
             DestroyAllOfType<LimitlessBlueProjectile>();
             DestroyAllOfType<LimitlessRedProjectile>();
             MultiplayerCombatEvents.IsAnyDomainActive = false;
+            MultiplayerCombatEvents.IsStunnedByUnlimitedVoid = false;
         }
 
         private static void DestroyAllOfType<T>() where T : Component

@@ -110,7 +110,7 @@ public class PlayerLocomotion : MonoBehaviour
         if (xrOriginTransform == null || xrCamera == null || _leftStickAction == null)
             return;
 
-        if (JJK.Networking.MultiplayerCombatEvents.IsMatchCountdownFrozen)
+        if (JJK.Networking.MultiplayerCombatEvents.IsInputFrozen)
         {
             _externalVelocity = Vector3.zero;
             return;

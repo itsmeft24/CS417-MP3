@@ -173,7 +173,7 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     private void HandleDismantleFlick(bool isLeftHand, SukunaGestureRecognizer.FlickDirection direction)
     {
-        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+        if (MultiplayerCombatEvents.IsInputFrozen)
             return;
 
         if (xrCamera == null && gestureRecognizer != null && gestureRecognizer.xrCamera != null)
