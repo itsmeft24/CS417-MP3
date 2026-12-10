@@ -35,6 +35,9 @@ namespace JJK.Networking
         /// <summary>Fired when a local Domain Expansion finishes/dispels.</summary>
         public static event Action OnLocalDomainEnded;
 
+        /// <summary>Fired when the local player's health reaches 0 during a PvP match.</summary>
+        public static event Action OnLocalPlayerDied;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
@@ -46,6 +49,7 @@ namespace JJK.Networking
             OnLocalRedCarvedStaticObject = null;
             OnLocalDomainStarted = null;
             OnLocalDomainEnded = null;
+            OnLocalPlayerDied = null;
         }
 
         public static void RaiseLocalAttackHitRemotePlayer(RemoteTechniqueKind technique, float damage = AttackDamageAmount)
@@ -62,5 +66,8 @@ namespace JJK.Networking
 
         public static void RaiseLocalDomainEnded()
             => OnLocalDomainEnded?.Invoke();
+
+        public static void RaiseLocalPlayerDied()
+            => OnLocalPlayerDied?.Invoke();
     }
 }

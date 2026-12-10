@@ -47,8 +47,11 @@ namespace JJK.Networking
 
         public RemotePlayerAvatarController RemoteAvatar => _remoteAvatar;
 
-        /// <summary>Raised for lobby/match control packets (ClockSyncPing, ClockSyncPong, MatchStartSchedule).</summary>
+        /// <summary>Raised for lobby/match control packets (ClockSync, MatchStart, Rematch, Quit).</summary>
         public event System.Action<NetworkMessageType, BinaryReader> OnControlPacketReceived;
+
+        /// <summary>Raised when the remote opponent's health reaches 0.</summary>
+        public event System.Action OnRemotePlayerDied;
 
         private void Awake()
         {
@@ -235,6 +238,8 @@ namespace JJK.Networking
                     case NetworkMessageType.ClockSyncPing:
                     case NetworkMessageType.ClockSyncPong:
                     case NetworkMessageType.MatchStartSchedule:
+                    case NetworkMessageType.MatchRematchVote:
+                    case NetworkMessageType.MatchQuitToLobby:
                         OnControlPacketReceived?.Invoke(msgType, reader);
                         break;
                 }
@@ -279,9 +284,14 @@ namespace JJK.Networking
                     break;
 
                 case NetworkMessageType.PlayerDiedEvent:
-                    // Opponent died -> display Victory notification!
-                    if (!enableLocalLoopbackMirror && _victoryPopup != null)
-                        _victoryPopup.ShowVictory("VICTORY", "Your opponent has fallen.");
+                    // Opponent died -> notify match coordinator (or show Victory directly if standalone)
+                    if (!enableLocalLoopbackMirror)
+                    {
+                        if (OnRemotePlayerDied != null)
+                            OnRemotePlayerDied.Invoke();
+                        else if (_victoryPopup != null)
+                            _victoryPopup.ShowVictory("VICTORY", "Your opponent has fallen.");
+                    }
                     break;
             }
         }

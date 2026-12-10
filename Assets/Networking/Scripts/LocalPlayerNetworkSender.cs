@@ -228,7 +228,10 @@ namespace JJK.Networking
         {
             SendCombatEvent(NetworkMessageType.DamageEvent, RemoteTechniqueKind.None, oldHealth - newHealth);
             if (MultiplayerCombatEvents.IsMultiplayerActive && newHealth <= 0f)
+            {
                 SendCombatEvent(NetworkMessageType.PlayerDiedEvent, RemoteTechniqueKind.None, 0f);
+                MultiplayerCombatEvents.RaiseLocalPlayerDied();
+            }
         }
 
         private void HandleLocalAttackSpawned(RemoteTechniqueKind technique, Vector3 spawnPos, Vector3 travelDir, Vector3 slashAxis)

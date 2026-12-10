@@ -31,6 +31,7 @@ namespace JJK.Networking
         private LocalMultiplayerSessionScaffold _session;
         private MultiplayerLobbyMenu _menu;
         private MultiplayerMatchIntroController _intro;
+        private MultiplayerVictoryPopup _resultPopup;
 
         private readonly List<DiscoveredLanRoom> _roomBuffer = new List<DiscoveredLanRoom>(16);
         private float _roomRefreshTimer;
@@ -43,6 +44,12 @@ namespace JJK.Networking
         private float _syncElapsed;
         private long _bestRttTicks = long.MaxValue;
         private long _estimatedClockOffsetTicks; // hostUtc ≈ localUtc + _estimatedClockOffsetTicks
+
+        // End-of-match / Rematch state
+        private bool _matchEnded;
+        private bool _localVotedRematch;
+        private bool _remoteVotedRematch;
+        private bool _returningToLobby;
 
         private static bool _sceneHookRegistered;
 
@@ -103,6 +110,9 @@ namespace JJK.Networking
 
             _menu = GetComponent<MultiplayerLobbyMenu>() ?? gameObject.AddComponent<MultiplayerLobbyMenu>();
             _intro = GetComponent<MultiplayerMatchIntroController>() ?? gameObject.AddComponent<MultiplayerMatchIntroController>();
+            _resultPopup = _session.GetComponent<MultiplayerVictoryPopup>()
+                           ?? GetComponent<MultiplayerVictoryPopup>()
+                           ?? gameObject.AddComponent<MultiplayerVictoryPopup>();
 
             _discovery = new LanLobbyDiscovery();
         }
@@ -117,7 +127,16 @@ namespace JJK.Networking
                 _menu.OnCancelHostRequested += HandleCancelHostRequested;
             }
             if (_session != null)
+            {
                 _session.OnControlPacketReceived += HandleControlPacketReceived;
+                _session.OnRemotePlayerDied += HandleRemotePlayerDied;
+            }
+            if (_resultPopup != null)
+            {
+                _resultPopup.OnRematchClicked += HandleRematchClicked;
+                _resultPopup.OnQuitClicked += HandleQuitClicked;
+            }
+            MultiplayerCombatEvents.OnLocalPlayerDied += HandleLocalPlayerDied;
         }
 
         private void OnDisable()
@@ -130,7 +149,16 @@ namespace JJK.Networking
                 _menu.OnCancelHostRequested -= HandleCancelHostRequested;
             }
             if (_session != null)
+            {
                 _session.OnControlPacketReceived -= HandleControlPacketReceived;
+                _session.OnRemotePlayerDied -= HandleRemotePlayerDied;
+            }
+            if (_resultPopup != null)
+            {
+                _resultPopup.OnRematchClicked -= HandleRematchClicked;
+                _resultPopup.OnQuitClicked -= HandleQuitClicked;
+            }
+            MultiplayerCombatEvents.OnLocalPlayerDied -= HandleLocalPlayerDied;
         }
 
         private void Start()
@@ -289,9 +317,16 @@ namespace JJK.Networking
             _syncingClocks = false;
             _matchScheduled = false;
 
+            if (_matchEnded)
+            {
+                ReturnBothToLobby();
+                return;
+            }
+
             if (_menu != null && !MultiplayerLobbyMenu.IsOpen)
             {
-                // If disconnected mid-match, nothing drastic — keep session clean
+                // Disconnected mid-match: return cleanly to room select
+                ReturnBothToLobby();
                 return;
             }
 
@@ -339,18 +374,150 @@ namespace JJK.Networking
                 {
                     var sched = new MatchStartSchedulePacket();
                     sched.ReadBody(reader);
-                    if (!_matchScheduled)
+                    _matchScheduled = true;
+                    _syncingClocks = false;
+                    _matchEnded = false;
+                    _localVotedRematch = false;
+                    _remoteVotedRematch = false;
+                    ClearActiveCombatEffects();
+                    _menu.Close();
+                    _resultPopup?.Hide();
+                    _intro.BeginMatchIntro(
+                        isHost: false,
+                        sched.CountdownStartHostUtcTicks,
+                        sched.CountdownDurationSeconds,
+                        _estimatedClockOffsetTicks);
+                    break;
+                }
+
+                case NetworkMessageType.MatchRematchVote:
+                {
+                    _remoteVotedRematch = true;
+                    if (_matchEnded)
                     {
-                        _matchScheduled = true;
-                        _syncingClocks = false;
-                        _menu.Close();
-                        _intro.BeginMatchIntro(
-                            isHost: false,
-                            sched.CountdownStartHostUtcTicks,
-                            sched.CountdownDurationSeconds,
-                            _estimatedClockOffsetTicks);
+                        if (!_localVotedRematch)
+                            _resultPopup?.SetStatusMessage("Opponent wants a rematch!");
+                        TryStartRematch();
                     }
                     break;
+                }
+
+                case NetworkMessageType.MatchQuitToLobby:
+                {
+                    ReturnBothToLobby();
+                    break;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ End-of-Match / Rematch / Quit
+
+        private void HandleLocalPlayerDied()
+        {
+            EndMatch(localWon: false);
+        }
+
+        private void HandleRemotePlayerDied()
+        {
+            EndMatch(localWon: true);
+        }
+
+        private void EndMatch(bool localWon)
+        {
+            if (_matchEnded || _returningToLobby)
+                return;
+
+            _matchEnded = true;
+            _localVotedRematch = false;
+            _remoteVotedRematch = false;
+            MultiplayerCombatEvents.IsMatchCountdownFrozen = true;
+            ClearActiveCombatEffects();
+
+            if (_resultPopup != null)
+            {
+                if (localWon)
+                    _resultPopup.ShowVictory("VICTORY", "Your opponent has fallen.");
+                else
+                    _resultPopup.ShowDefeat("DEFEAT", "You have fallen.");
+            }
+        }
+
+        private void HandleRematchClicked()
+        {
+            if (!_matchEnded || _localVotedRematch || _returningToLobby)
+                return;
+
+            _localVotedRematch = true;
+            _resultPopup?.SetRematchVoted();
+            _resultPopup?.SetStatusMessage("Waiting for opponent to accept rematch...");
+            SendReliablePacket(w => w.Write((byte)NetworkMessageType.MatchRematchVote));
+
+            TryStartRematch();
+        }
+
+        private void TryStartRematch()
+        {
+            if (!_matchEnded || !_localVotedRematch || !_remoteVotedRematch)
+                return;
+
+            if (MultiplayerModeState.IsHost)
+            {
+                _matchScheduled = false;
+                HostScheduleMatchStart();
+            }
+            else
+            {
+                _resultPopup?.SetStatusMessage("Both players ready! Starting rematch...");
+            }
+        }
+
+        private void HandleQuitClicked()
+        {
+            if (_returningToLobby)
+                return;
+
+            SendReliablePacket(w => w.Write((byte)NetworkMessageType.MatchQuitToLobby));
+            ReturnBothToLobby();
+        }
+
+        private void ReturnBothToLobby()
+        {
+            if (_returningToLobby)
+                return;
+            _returningToLobby = true;
+
+            _resultPopup?.Hide();
+            ClearActiveCombatEffects();
+            _discovery?.StopBroadcasting();
+            CleanupTransport();
+
+            MultiplayerCombatEvents.IsMultiplayerActive = false;
+            MultiplayerCombatEvents.IsAnyDomainActive = false;
+            MultiplayerCombatEvents.IsMatchCountdownFrozen = false;
+
+            // Reload scene cleanly (restores buildings, kills KoGuySpawner, opens Room Select lobby)
+            MultiplayerModeState.EnterNetplayLobbyAndReloadScene();
+        }
+
+        private static void ClearActiveCombatEffects()
+        {
+            DestroyAllOfType<SatoruDomainExpansionController>();
+            DestroyAllOfType<SukunaDomainExpansionController>();
+            DestroyAllOfType<DismantleSlashProjectile>();
+            DestroyAllOfType<DismantleGridProjectile>();
+            DestroyAllOfType<LimitlessBlueProjectile>();
+            DestroyAllOfType<LimitlessRedProjectile>();
+            MultiplayerCombatEvents.IsAnyDomainActive = false;
+        }
+
+        private static void DestroyAllOfType<T>() where T : Component
+        {
+            foreach (T item in FindObjectsByType<T>(FindObjectsSortMode.None))
+            {
+                if (item != null)
+                {
+                    item.gameObject.SetActive(false);
+                    Destroy(item.gameObject);
                 }
             }
         }
@@ -362,6 +529,10 @@ namespace JJK.Networking
 
             _matchScheduled = true;
             _syncingClocks = false;
+            _matchEnded = false;
+            _localVotedRematch = false;
+            _remoteVotedRematch = false;
+            ClearActiveCombatEffects();
 
             long countdownStartHostUtc = DateTime.UtcNow.Ticks + TimeSpan.FromSeconds(CountdownLeadInSeconds).Ticks;
             var sched = new MatchStartSchedulePacket
@@ -373,6 +544,7 @@ namespace JJK.Networking
             SendReliablePacket(w => sched.Write(w));
 
             _menu.Close();
+            _resultPopup?.Hide();
             _intro.BeginMatchIntro(
                 isHost: true,
                 countdownStartHostUtc,

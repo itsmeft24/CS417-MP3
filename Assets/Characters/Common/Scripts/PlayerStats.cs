@@ -89,11 +89,13 @@ public class PlayerStats : MonoBehaviour
     {
         Active = this;
         KoGuyController.AnyHit += HandleEnemyHit;
+        JJK.Networking.MultiplayerCombatEvents.OnLocalAttackHitRemotePlayer += HandleRemotePlayerHit;
     }
 
     protected virtual void OnDisable()
     {
         KoGuyController.AnyHit -= HandleEnemyHit;
+        JJK.Networking.MultiplayerCombatEvents.OnLocalAttackHitRemotePlayer -= HandleRemotePlayerHit;
         if (Active == this)
             Active = null;
     }
@@ -101,6 +103,13 @@ public class PlayerStats : MonoBehaviour
     private void HandleEnemyHit(KoGuyController enemy)
     {
         // Only the active player character earns combo.
+        if (Active == this)
+            AddComboHit();
+    }
+
+    private void HandleRemotePlayerHit(JJK.Networking.RemoteTechniqueKind technique, float damage)
+    {
+        // Hitting the other player in PvP builds combo identically to hitting Ko-Guys.
         if (Active == this)
             AddComboHit();
     }

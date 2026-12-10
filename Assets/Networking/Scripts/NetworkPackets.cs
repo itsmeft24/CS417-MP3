@@ -19,7 +19,9 @@ namespace JJK.Networking
         ClockSyncPing = 11,
         ClockSyncPong = 12,
         MatchStartSchedule = 13,
-        UdpEndpointHello = 14
+        UdpEndpointHello = 14,
+        MatchRematchVote = 15,
+        MatchQuitToLobby = 16
     }
 
     public enum RemoteTechniqueKind : byte
