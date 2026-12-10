@@ -165,7 +165,9 @@ public class DismantleGridProjectile : MonoBehaviour
             return;
 
         _hitRemotePlayer = true;
-        MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(RemoteTechniqueKind.Cleave);
+        MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(
+            RemoteTechniqueKind.Cleave,
+            MultiplayerCombatEvents.CleaveDamageAmount);
     }
 
     private void CheckKoGuyHits(Vector3 prevPos, float step)

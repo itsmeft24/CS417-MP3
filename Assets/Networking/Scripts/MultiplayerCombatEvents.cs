@@ -10,6 +10,7 @@ namespace JJK.Networking
     public static class MultiplayerCombatEvents
     {
         public const float AttackDamageAmount = 5f; // Matches 1 Ko-Guy bullet
+        public const float CleaveDamageAmount = 2.5f;
 
         /// <summary>True when a 1v1 multiplayer session is active (Ko-Guys are disabled during multiplayer).</summary>
         public static bool IsMultiplayerActive;
