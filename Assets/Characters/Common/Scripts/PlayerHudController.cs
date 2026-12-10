@@ -20,9 +20,9 @@ public class PlayerHudController : MonoBehaviour
 
     [Header("Animation Tuning")]
     public float ceSmoothSpeed = 12f;
-    public float damageSliverDuration = 0.32f;
-    public float healthShakeDuration = 0.24f;
-    public float healthShakeAmplitudePx = 7f;
+    public float damageSliverDuration = 0.36f;
+    public float healthShakeDuration = 0.38f;
+    public float healthShakeAmplitudePx = 18f;
     public float comboSmoothSpeed = 14f;
     [Tooltip("Seconds for the lost-combo sliver to drain after taking damage.")]
     public float comboResetDuration = 0.45f;
@@ -456,14 +456,33 @@ public class PlayerHudController : MonoBehaviour
                 float decay = Mathf.Clamp01(_shakeTimer / Mathf.Max(0.001f, healthShakeDuration));
                 float amp = healthShakeAmplitudePx * decay;
                 Vector2 jitter = new Vector2(
-                    Mathf.Sin(Time.time * 85f) * amp,
-                    Mathf.Cos(Time.time * 110f) * amp * 0.65f
+                    Mathf.Sin(Time.time * 95f) * amp,
+                    Mathf.Cos(Time.time * 125f) * amp * 0.8f
                 );
                 _healthBarGroupRect.anchoredPosition = _healthBarBasePos + jitter;
+
+                // Pronounced full-HUD recoil shake + crimson impact flash on hit
+                if (_hudCanvas != null && xrCamera != null)
+                {
+                    float cardAmp = 0.016f * decay;
+                    _hudCanvas.transform.localPosition = cameraLocalOffsetMeters + new Vector3(
+                        Mathf.Sin(Time.time * 88f) * cardAmp,
+                        Mathf.Cos(Time.time * 114f) * cardAmp * 0.75f,
+                        0f);
+                }
+                if (_panelImage != null)
+                {
+                    Color basePanel = GameSettings.HighContrast ? Color.black : new Color(0.205f, 0.205f, 0.215f, 0.94f);
+                    _panelImage.color = Color.Lerp(basePanel, new Color(0.65f, 0.08f, 0.08f, 0.96f), decay * 0.65f);
+                }
             }
             else
             {
                 _healthBarGroupRect.anchoredPosition = _healthBarBasePos;
+                if (_hudCanvas != null && xrCamera != null)
+                    _hudCanvas.transform.localPosition = cameraLocalOffsetMeters;
+                if (_panelImage != null)
+                    _panelImage.color = GameSettings.HighContrast ? Color.black : new Color(0.205f, 0.205f, 0.215f, 0.94f);
             }
         }
     }

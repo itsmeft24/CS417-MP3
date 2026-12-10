@@ -21,8 +21,20 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
     /// <summary>Fired the first time an original (un-sliced) building is cut apart by Dismantle.</summary>
     public static event Action<ShibuyaSliceableBuilding> OriginalBuildingDestroyed;
 
+    /// <summary>
+    /// Fired when a local attack slices a building: (stableId, slashId, deterministicSeed, cutPoints, cutNormals).
+    /// Used by LAN multiplayer to synchronize exact building debris across clients.
+    /// </summary>
+    public static event Action<string, int, int, Vector3[], Vector3[]> AnyBuildingSlicedForNetwork;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStaticEvents() => OriginalBuildingDestroyed = null;
+    private static void ResetStaticEvents()
+    {
+        OriginalBuildingDestroyed = null;
+        AnyBuildingSlicedForNetwork = null;
+    }
+
+    public string StableId { get; private set; }
 
     private MeshFilter _meshFilter;
     private MeshRenderer _meshRenderer;
@@ -35,8 +47,35 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
     {
         _meshFilter = GetComponent<MeshFilter>();
         _meshRenderer = GetComponent<MeshRenderer>();
+        if (string.IsNullOrEmpty(StableId))
+            StableId = ComputeHierarchyPath(transform);
         if (!ActiveBuildings.Contains(this))
             ActiveBuildings.Add(this);
+    }
+
+    public static ShibuyaSliceableBuilding FindByStableId(string stableId)
+    {
+        if (string.IsNullOrEmpty(stableId))
+            return null;
+        for (int i = 0; i < ActiveBuildings.Count; i++)
+        {
+            if (ActiveBuildings[i] != null && ActiveBuildings[i].StableId == stableId)
+                return ActiveBuildings[i];
+        }
+        return null;
+    }
+
+    public static string ComputeHierarchyPath(Transform t)
+    {
+        if (t == null) return string.Empty;
+        var stack = new Stack<string>();
+        Transform cur = t;
+        while (cur != null)
+        {
+            stack.Push(cur.name);
+            cur = cur.parent;
+        }
+        return string.Join("/", stack);
     }
 
     private void OnDisable()
@@ -58,7 +97,7 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         return _sharedCutMaterial;
     }
 
-    public bool TryApplyDismantleSlice(int slashId, Vector3 cutPoint, Vector3 cutNormal)
+    public bool TryApplyDismantleSlice(int slashId, Vector3 cutPoint, Vector3 cutNormal, int deterministicSeed = 0, bool broadcastToNetwork = true)
     {
         if (remainingSlices <= 0 || _processedSlashIds.Contains(slashId))
             return false;
@@ -76,6 +115,9 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         if (!sliced.WasSliced)
             return false;
 
+        int seed = deterministicSeed != 0 ? deterministicSeed : ((slashId * 73856093) ^ StableId.GetHashCode() ^ 0x5A3C);
+        if (seed == 0) seed = 1;
+
         Material[] origMats = _meshRenderer.sharedMaterials;
         Material cutMat = GetSharedCutMaterial();
 
@@ -91,25 +133,28 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         bool posIsAnchored = !alreadyDetached && (posMinY <= negMinY + 0.05f * worldScale) && (posMinY <= groundY + groundTol);
         bool negIsAnchored = !alreadyDetached && !posIsAnchored && (negMinY <= groundY + groundTol);
 
-        // Launch detached upper section(s) as heavy falling chunks
+        // Launch detached upper section(s) as heavy falling chunks (deterministic when seeded)
         if (!posIsAnchored)
         {
             var chunk = posGo.AddComponent<HeavySlicedChunk>();
-            chunk.InitializeHeavyFall(worldPlane.normal, groundY, worldScale);
+            chunk.InitializeHeavyFall(worldPlane.normal, groundY, worldScale, 0.22f, seed);
         }
         if (!negIsAnchored)
         {
             var chunk = negGo.AddComponent<HeavySlicedChunk>();
-            chunk.InitializeHeavyFall(-worldPlane.normal, groundY, worldScale);
+            chunk.InitializeHeavyFall(-worldPlane.normal, groundY, worldScale, 0.22f, seed ^ 0x1F1F1F);
         }
 
         // Allow both resulting halves to be sliced again if remainingSlices > 1
         int nextSlices = remainingSlices - 1;
         if (nextSlices > 0)
         {
-            AttachSliceable(posGo, nextSlices, slashId);
-            AttachSliceable(negGo, nextSlices, slashId);
+            AttachSliceable(posGo, nextSlices, slashId, StableId + "_CutA");
+            AttachSliceable(negGo, nextSlices, slashId, StableId + "_CutB");
         }
+
+        if (broadcastToNetwork)
+            AnyBuildingSlicedForNetwork?.Invoke(StableId, slashId, seed, new[] { cutPoint }, new[] { cutNormal });
 
         if (!isFragment)
             OriginalBuildingDestroyed?.Invoke(this);
@@ -124,7 +169,7 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
     /// instantiating only the final diced chunks so every intersecting grid line cuts cleanly without
     /// spawning/destroying intermediate GameObjects.
     /// </summary>
-    public bool TryApplyDismantleMultiSlice(int slashId, Vector3[] cutPoints, Vector3[] cutNormals, int planeCount, int maxChunks = 25)
+    public bool TryApplyDismantleMultiSlice(int slashId, Vector3[] cutPoints, Vector3[] cutNormals, int planeCount, int maxChunks = 25, int deterministicSeed = 0, bool broadcastToNetwork = true)
     {
         if (remainingSlices <= 0 || planeCount <= 0 || _processedSlashIds.Contains(slashId))
             return false;
@@ -201,6 +246,8 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         float groundTol = 1.5f * worldScale;
         bool alreadyDetached = GetComponent<HeavySlicedChunk>() != null;
         int nextSlices = remainingSlices - 1;
+        int seed = deterministicSeed != 0 ? deterministicSeed : ((slashId * 73856093) ^ StableId.GetHashCode() ^ 0x2B4D);
+        if (seed == 0) seed = 1;
 
         for (int i = 0; i < workingMeshes.Count; i++)
         {
@@ -217,11 +264,20 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
                 var chunk = chunkGo.AddComponent<HeavySlicedChunk>();
                 // Slight staggered tension pause per block so the diced skyscraper shears apart dramatically
                 float stagger = 0.16f + (i % 5) * 0.03f;
-                chunk.InitializeHeavyFall(fallNormal, groundY, worldScale, stagger);
+                chunk.InitializeHeavyFall(fallNormal, groundY, worldScale, stagger, seed + i * 97);
             }
 
             if (nextSlices > 0)
-                AttachSliceable(chunkGo, nextSlices, slashId);
+                AttachSliceable(chunkGo, nextSlices, slashId, StableId + "_GridCut" + i);
+        }
+
+        if (broadcastToNetwork)
+        {
+            Vector3[] ptsCopy = new Vector3[planeCount];
+            Vector3[] nrmCopy = new Vector3[planeCount];
+            Array.Copy(cutPoints, ptsCopy, planeCount);
+            Array.Copy(cutNormals, nrmCopy, planeCount);
+            AnyBuildingSlicedForNetwork?.Invoke(StableId, slashId, seed, ptsCopy, nrmCopy);
         }
 
         if (!isFragment)
@@ -280,9 +336,10 @@ public class ShibuyaSliceableBuilding : MonoBehaviour
         return go;
     }
 
-    private void AttachSliceable(GameObject go, int nextSlices, int ignoreSlashId)
+    private void AttachSliceable(GameObject go, int nextSlices, int ignoreSlashId, string childStableId)
     {
         var sb = go.AddComponent<ShibuyaSliceableBuilding>();
+        sb.StableId = childStableId;
         sb.groundY = groundY;
         sb.worldScale = worldScale;
         sb.remainingSlices = nextSlices;

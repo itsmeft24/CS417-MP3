@@ -1,4 +1,5 @@
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Gojo Satoru's Cursed Technique Lapse: Blue.
@@ -23,6 +24,7 @@ public class LimitlessBlueProjectile : MonoBehaviour
     private float _settledTimer;
     private bool _isSettled;
     private bool _initialized;
+    private bool _isRemoteReplica;
 
     public void Initialize(
         Vector3 startPosition,
@@ -34,8 +36,10 @@ public class LimitlessBlueProjectile : MonoBehaviour
         float pullAcceleration,
         float shellDampRate,
         float settledDuration,
-        float startVisualRadius = -1f)
+        float startVisualRadius = -1f,
+        bool isRemoteReplica = false)
     {
+        _isRemoteReplica = isRemoteReplica;
         transform.position = startPosition;
         _orbRadius = orbRadius;
         _startVisualRadius = startVisualRadius > 0f ? Mathf.Min(startVisualRadius, orbRadius) : orbRadius * 0.16f;
@@ -98,21 +102,35 @@ public class LimitlessBlueProjectile : MonoBehaviour
         Vector3 center = transform.position;
         float rSq = _attractionRadius * _attractionRadius;
 
-        // 1. Alive Ko-Guys only (never dead Ko-Guy debris pieces)
-        var enemies = KoGuyController.ActiveEnemies;
-        for (int i = 0; i < enemies.Count; i++)
+        // 1. Alive Ko-Guys only in single-player (Ko-Guys do not exist in multiplayer)
+        if (!MultiplayerCombatEvents.IsMultiplayerActive)
         {
-            KoGuyController enemy = enemies[i];
-            if (enemy == null || !enemy.IsAlive)
-                continue;
+            var enemies = KoGuyController.ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                KoGuyController enemy = enemies[i];
+                if (enemy == null || !enemy.IsAlive)
+                    continue;
 
-            float distSq = (enemy.WorldCenter - center).sqrMagnitude;
-            if (distSq > rSq)
-                continue;
+                float distSq = (enemy.WorldCenter - center).sqrMagnitude;
+                if (distSq > rSq)
+                    continue;
 
-            // Keep enemies outside the orb so they don't obscure Blue itself
-            float shellRadius = _orbRadius * 1.45f + enemy.WorldHitRadius * 0.95f;
-            enemy.PullTowardOrbShell(center, shellRadius, _pullAcceleration, _shellDampRate, dt);
+                // Keep enemies outside the orb so they don't obscure Blue itself
+                float shellRadius = _orbRadius * 1.45f + enemy.WorldHitRadius * 0.95f;
+                enemy.PullTowardOrbShell(center, shellRadius, _pullAcceleration, _shellDampRate, dt);
+            }
+        }
+        else if (_isRemoteReplica && PlayerLocomotion.Active != null)
+        {
+            // Remote opponent's Blue pulls the local player toward its outer shell
+            PlayerLocomotion localMove = PlayerLocomotion.Active;
+            float distSq = (localMove.WorldCenter - center).sqrMagnitude;
+            if (distSq <= rSq)
+            {
+                float shellRadius = _orbRadius * 1.45f + localMove.WorldHitRadius;
+                localMove.PullTowardOrbShell(center, shellRadius, _pullAcceleration * 0.7f, _shellDampRate, dt);
+            }
         }
 
         // 2. Building debris chunks

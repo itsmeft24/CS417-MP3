@@ -98,7 +98,7 @@ public class SettingsMenu : MonoBehaviour
     private void Start()
     {
         ResolveCamera();
-        if (openOnStart)
+        if (openOnStart && !JJK.Networking.MultiplayerModeState.IsNetplayLobbyOrMatch)
             Open();
     }
 

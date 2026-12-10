@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Runtime controller for Sukuna's Malevolent Shrine Domain Expansion:
@@ -114,6 +115,9 @@ public class SukunaDomainExpansionController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_active)
+            MultiplayerCombatEvents.RaiseLocalDomainEnded();
+
         // Snap player back down to their pre-domain ground height (preserving CharacterHeightAdjuster offset)
         if (_hasSavedOriginY && _xrOrigin != null)
         {

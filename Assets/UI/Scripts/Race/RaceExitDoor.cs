@@ -15,11 +15,13 @@ public class RaceExitDoor : MonoBehaviour
 {
     public static RaceExitDoor Instance { get; private set; }
 
-    [Tooltip("Future use: when true, the portal's trigger raises PlayerEntered.")]
-    public bool interactable = false;
+    [Tooltip("When true, touching or walking into the portal raises PlayerEntered.")]
+    public bool interactable = true;
 
     /// <summary>Raised when the player walks into the portal while <see cref="interactable"/> is true.</summary>
     public event Action PlayerEntered;
+
+    private bool _entered;
 
     // Dimensions in real-world meters (multiplied by world scale).
     private const float OpeningWidth = 2.0f;
@@ -171,6 +173,32 @@ public class RaceExitDoor : MonoBehaviour
         }
         if (_trimMat != null)
             SetColor(_trimMat, CursedPurple * (1.8f + 0.8f * Mathf.Sin(Time.time * 2.4f)));
+
+        // Proximity fallback so VR players without a Rigidbody collider still trigger the portal on touch
+        if (interactable && !_entered && _age >= RiseSeconds)
+        {
+            Vector3 playerPos = Vector3.zero;
+            bool hasPlayer = false;
+            if (PlayerLocomotion.Active != null)
+            {
+                playerPos = PlayerLocomotion.Active.WorldCenter;
+                hasPlayer = true;
+            }
+            else if (Camera.main != null)
+            {
+                playerPos = Camera.main.transform.position;
+                hasPlayer = true;
+            }
+
+            if (hasPlayer)
+            {
+                Vector3 delta = playerPos - transform.position;
+                delta.y = 0f;
+                float touchDist = (OpeningWidth * 0.65f) * _worldScale;
+                if (delta.sqrMagnitude <= touchDist * touchDist)
+                    TriggerEntered();
+            }
+        }
     }
 
     private void ApplyLights(float rise01)
@@ -193,10 +221,18 @@ public class RaceExitDoor : MonoBehaviour
 
     internal void HandleTriggerEnter(Collider other)
     {
-        if (!interactable || other == null)
+        if (!interactable || _entered || _age < RiseSeconds || other == null)
             return;
         if (other.GetComponentInParent<PlayerStats>() == null && other.GetComponentInParent<Unity.XR.CoreUtils.XROrigin>() == null)
             return;
+        TriggerEntered();
+    }
+
+    private void TriggerEntered()
+    {
+        if (_entered)
+            return;
+        _entered = true;
         PlayerEntered?.Invoke();
     }
 

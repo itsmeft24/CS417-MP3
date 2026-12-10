@@ -174,9 +174,22 @@ public class PlayerStats : MonoBehaviour
             OnHealthDamaged?.Invoke(oldHealth, health, maxHealth);
             OnHealthChanged?.Invoke(health, maxHealth);
             ResetCombo();
-            if (health <= 0f && Active == this)
+            if (health <= 0f && Active == this && !JJK.Networking.MultiplayerCombatEvents.IsMultiplayerActive)
                 RespawnAfterDefeat();
         }
+    }
+
+    /// <summary>Resets health, CE, and combo for a fresh 1v1 multiplayer match while preserving unlocked EXP.</summary>
+    public void ResetForMultiplayerMatch(int carriedExperience)
+    {
+        Experience = Mathf.Max(Experience, carriedExperience);
+        health = maxHealth;
+        cursedEnergy = maxCursedEnergy;
+        combo = 0f;
+        ComboHits = 0;
+        OnHealthChanged?.Invoke(health, maxHealth);
+        OnCursedEnergyChanged?.Invoke(cursedEnergy, maxCursedEnergy);
+        OnComboChanged?.Invoke(combo, maxCombo);
     }
 
     private void RespawnAfterDefeat()

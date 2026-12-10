@@ -1,6 +1,7 @@
 using System;
 using Unity.XR.CoreUtils;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Listens for SukunaGestureRecognizer.OnMalevolentShrineCast and spawns Sukuna's DomainExpansion prefab
@@ -24,6 +25,9 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
 
     [Header("Placement")]
     public float groundY = 0f;
+
+    /// <summary>Fired when Malevolent Shrine is actually cast.</summary>
+    public event Action OnDomainCast;
 
     private float _worldScale = 100f;
     private GameObject _activeDomain;
@@ -84,6 +88,10 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
         if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
+        // Domain Clash lockout: cannot open a Domain while either player's Domain is already active
+        if (MultiplayerCombatEvents.IsAnyDomainActive)
+            return;
+
         if (_stats == null || !_stats.HasDomainExpansion || !_stats.TrySpendFullCombo())
             return;
 
@@ -92,6 +100,8 @@ public class SukunaDomainExpansionLauncher : MonoBehaviour
 
         if (voiceEmitter != null)
             voiceEmitter.PlayDomainSequence(ryouikiTenkaiClip, fukumaMizushiClip);
+        OnDomainCast?.Invoke();
+        MultiplayerCombatEvents.RaiseLocalDomainStarted();
 
         // Align shrine forward (+Z) with Sukuna's horizontal look direction
         Vector3 flatFwd = xrCamera != null ? xrCamera.forward : transform.forward;

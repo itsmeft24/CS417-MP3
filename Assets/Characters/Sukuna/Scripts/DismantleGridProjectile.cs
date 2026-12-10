@@ -1,4 +1,5 @@
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Sukuna's left-hand 3x3 grid ("waffle net") Dismantle projectile.
@@ -39,6 +40,8 @@ public class DismantleGridProjectile : MonoBehaviour
     private float _maxDistance;
     private float _distanceTraveled;
     private bool _initialized;
+    private bool _isRemoteReplica;
+    private bool _hitRemotePlayer;
 
     /// <summary>
     /// Configures and launches the 3x3 grid Dismantle projectile in world units (already scaled to scene scale).
@@ -52,8 +55,11 @@ public class DismantleGridProjectile : MonoBehaviour
         float sizeGrowthPerSecond,
         float lineWidth,
         float maxDistance,
-        Material sharedSlashMaterial)
+        Material sharedSlashMaterial,
+        bool isRemoteReplica = false)
     {
+        _isRemoteReplica = isRemoteReplica;
+        _hitRemotePlayer = false;
         _gridSlashId = DismantleSlashProjectile.AllocateSlashId();
         for (int i = 0; i < LinesPerAxis; i++)
         {
@@ -122,12 +128,44 @@ public class DismantleGridProjectile : MonoBehaviour
         _distanceTraveled += step;
         _currentSize += _sizeGrowthPerSecond * dt;
 
-        CheckKoGuyHits(prevPos, step);
-        CheckBuildingHits(prevPos, step);
+        if (!_isRemoteReplica)
+        {
+            if (!MultiplayerCombatEvents.IsMultiplayerActive)
+                CheckKoGuyHits(prevPos, step);
+            else
+                CheckRemotePlayerHit(prevPos, step);
+
+            CheckBuildingHits(prevPos, step);
+        }
         UpdateLineEndpoints();
 
         if (_distanceTraveled >= _maxDistance)
             Destroy(gameObject);
+    }
+
+    private void CheckRemotePlayerHit(Vector3 prevPos, float step)
+    {
+        if (_hitRemotePlayer)
+            return;
+
+        RemotePlayerAvatarController remote = RemotePlayerAvatarController.ActiveRemote;
+        if (remote == null)
+            return;
+
+        float halfSpan = _currentSize * VisualOverhangFactor;
+        float hitR = remote.WorldHitRadius;
+        Vector3 toRemote = remote.WorldCenter - prevPos;
+
+        float alongTravel = Vector3.Dot(toRemote, _travelDirection);
+        if (alongTravel < -hitR || alongTravel > step + hitR)
+            return;
+        if (Mathf.Abs(Vector3.Dot(toRemote, _axisU)) > halfSpan + hitR)
+            return;
+        if (Mathf.Abs(Vector3.Dot(toRemote, _axisV)) > halfSpan + hitR)
+            return;
+
+        _hitRemotePlayer = true;
+        MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(RemoteTechniqueKind.Cleave);
     }
 
     private void CheckKoGuyHits(Vector3 prevPos, float step)

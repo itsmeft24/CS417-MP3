@@ -1,5 +1,7 @@
+using System;
 using Unity.XR.CoreUtils;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Listens for SatoruGestureRecognizer.OnUnlimitedVoidCast and spawns Satoru's Unlimited Void
@@ -20,6 +22,9 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
     [Header("Voice Clips (3D Behind Headset)")]
     public AudioClip ryouikiTenkaiClip;
     public AudioClip muryokushoClip;
+
+    /// <summary>Fired when Unlimited Void is actually cast.</summary>
+    public event Action OnDomainCast;
 
     private GameObject _activeDomain;
     private PlayerStats _stats;
@@ -64,6 +69,10 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
         if (_activeDomain != null || domainExpansionPrefab == null)
             return;
 
+        // Domain Clash lockout: cannot open a Domain while either player's Domain is already active
+        if (MultiplayerCombatEvents.IsAnyDomainActive)
+            return;
+
         if (_stats == null || !_stats.HasDomainExpansion || !_stats.TrySpendFullCombo())
             return;
 
@@ -72,6 +81,8 @@ public class SatoruDomainExpansionLauncher : MonoBehaviour
 
         if (voiceEmitter != null)
             voiceEmitter.PlayDomainSequence(ryouikiTenkaiClip, muryokushoClip);
+        OnDomainCast?.Invoke();
+        MultiplayerCombatEvents.RaiseLocalDomainStarted();
 
         // In Satoru's DomainExpansion prefab, Hemisphere/Circle are at (-800,0,0), CasterAnchor is at (-500,0,0),
         // and center is (0,0,0). Align prefab +X with Satoru's horizontal look direction so the black hole &

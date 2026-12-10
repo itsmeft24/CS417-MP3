@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Listens for Dismantle/Cleave wrist flicks from SukunaGestureRecognizer, records the index fingertip's
@@ -56,6 +57,9 @@ public class SukunaDismantleLauncher : MonoBehaviour
     public float gridInitialSizeMeters = 1.8f;
     [Tooltip("Linear side-length growth rate of the 3x3 grid as it travels outward (meters/sec).")]
     public float gridSizeGrowthMetersPerSec = 22f;
+
+    /// <summary>Fired when Dismantle (isLeftHand=false) or Cleave (isLeftHand=true) is launched.</summary>
+    public event Action<bool> OnSlashLaunched;
 
     private Transform _lIndexBase;
     private Transform _lIndexTip;
@@ -169,6 +173,9 @@ public class SukunaDismantleLauncher : MonoBehaviour
 
     private void HandleDismantleFlick(bool isLeftHand, SukunaGestureRecognizer.FlickDirection direction)
     {
+        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+            return;
+
         if (xrCamera == null && gestureRecognizer != null && gestureRecognizer.xrCamera != null)
             xrCamera = gestureRecognizer.xrCamera;
 
@@ -294,6 +301,10 @@ public class SukunaDismantleLauncher : MonoBehaviour
         Vector3 spawnPos = centroidWS + travelDir * (spawnForwardOffsetMeters * _worldScale);
 
         // 3. Left hand fires a 3x3 Cleave/Dismantle grid (Hachi); right hand fires a single Dismantle slash (Kai)
+        OnSlashLaunched?.Invoke(isLeftHand);
+        MultiplayerCombatEvents.RaiseLocalAttackSpawned(
+            isLeftHand ? RemoteTechniqueKind.Cleave : RemoteTechniqueKind.Dismantle,
+            spawnPos, travelDir, slashAxisWS);
         if (isLeftHand)
         {
             if (voiceEmitter != null && cleaveVoiceClip != null)

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Listens for SatoruGestureRecognizer's upward wrist flicks and launches:
@@ -51,6 +52,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
     public float redRepulsionRadiusMeters = 16f;
     public float redRepulsionAccelerationMetersPerSec2 = 42f;
     public float redMaxDistanceMeters = 180f;
+
+    /// <summary>Fired when Blue (isRed=false) or Red (isRed=true) is launched.</summary>
+    public event Action<bool> OnLimitlessLaunched;
 
     private Transform _lIndexBase;
     private Transform _lIndexTip;
@@ -162,6 +166,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
     private void LaunchBlue()
     {
+        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+            return;
+
         if (xrCamera == null && gestureRecognizer != null)
             xrCamera = gestureRecognizer.xrCamera;
         if (xrCamera == null)
@@ -176,12 +183,14 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
         if (voiceEmitter != null && blueVoiceClip != null)
             voiceEmitter.PlayTechniqueLine(blueVoiceClip);
+        OnLimitlessLaunched?.Invoke(false);
 
         Vector3 dir = ComputeFingerAimDirection(
             ref _rIndexBase, ref _rIndexTip,
             "R_indexfinger_A", "R_hand",
             "R_indexfinger_C_end", "R_indexfinger_C");
         Vector3 spawnPos = ComputeOrbSpawnPosition(ref _rIndexTip, "R_indexfinger_C_end", "R_indexfinger_C", dir);
+        MultiplayerCombatEvents.RaiseLocalAttackSpawned(RemoteTechniqueKind.Blue, spawnPos, dir, Vector3.up);
 
         GameObject go = blueOrbPrefab != null
             ? Instantiate(blueOrbPrefab, spawnPos, Quaternion.identity)
@@ -207,6 +216,9 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
     private void LaunchRed()
     {
+        if (MultiplayerCombatEvents.IsMatchCountdownFrozen)
+            return;
+
         if (xrCamera == null && gestureRecognizer != null)
             xrCamera = gestureRecognizer.xrCamera;
         if (xrCamera == null)
@@ -221,12 +233,14 @@ public class SatoruLimitlessLauncher : MonoBehaviour
 
         if (voiceEmitter != null && redVoiceClip != null)
             voiceEmitter.PlayTechniqueLine(redVoiceClip);
+        OnLimitlessLaunched?.Invoke(true);
 
         Vector3 dir = ComputeFingerAimDirection(
             ref _lIndexBase, ref _lIndexTip,
             "L_indexfinger_A", "L_hand",
             "L_indexfinger_C_end", "L_indexfinger_C");
         Vector3 spawnPos = ComputeOrbSpawnPosition(ref _lIndexTip, "L_indexfinger_C_end", "L_indexfinger_C", dir);
+        MultiplayerCombatEvents.RaiseLocalAttackSpawned(RemoteTechniqueKind.Red, spawnPos, dir, Vector3.up);
 
         GameObject go = redOrbPrefab != null
             ? Instantiate(redOrbPrefab, spawnPos, Quaternion.identity)

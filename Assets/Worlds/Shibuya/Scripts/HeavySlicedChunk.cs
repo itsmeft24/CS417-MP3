@@ -93,7 +93,8 @@ public class HeavySlicedChunk : MonoBehaviour
         Vector3 cutNormal,
         float groundY,
         float worldScale,
-        float tensionPauseSeconds = 0.22f)
+        float tensionPauseSeconds = 0.22f,
+        int deterministicSeed = 0)
     {
         _mr = GetComponent<MeshRenderer>();
         _groundY = groundY;
@@ -104,15 +105,19 @@ public class HeavySlicedChunk : MonoBehaviour
         _elapsed = 0f;
         _landed = false;
 
+        System.Random rng = deterministicSeed != 0 ? new System.Random(deterministicSeed) : null;
+
         // Compute natural downward-sloping slide direction along the cut plane
         Vector3 n = cutNormal.normalized;
         if (n.y < 0f) n = -n;
         Vector3 downSlope = Vector3.ProjectOnPlane(Vector3.down, n);
         if (downSlope.sqrMagnitude < 0.04f)
         {
-            // Horizontal cut: pick a subtle random outward shear direction
-            Vector2 r = Random.insideUnitCircle.normalized;
-            downSlope = new Vector3(r.x, 0f, r.y);
+            // Horizontal cut: pick a subtle outward shear direction (deterministic when seeded for multiplayer sync)
+            float angle = rng != null
+                ? (float)(rng.NextDouble() * Mathf.PI * 2.0)
+                : Random.Range(0f, Mathf.PI * 2f);
+            downSlope = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
         }
         _slideDir = downSlope.normalized;
 
@@ -125,7 +130,9 @@ public class HeavySlicedChunk : MonoBehaviour
         // Start almost stationary (massive inertia!), then slowly build to a heavy ~16 deg/s tilt
         _velocity = _slideDir * (0.45f * _worldScale);
         _angularSpeedDeg = 0f;
-        _targetAngularSpeedDeg = Random.Range(12f, 22f);
+        _targetAngularSpeedDeg = rng != null
+            ? (float)(12.0 + rng.NextDouble() * 10.0)
+            : Random.Range(12f, 22f);
         _launched = true;
     }
 

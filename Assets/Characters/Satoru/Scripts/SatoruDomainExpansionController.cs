@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Controls Gojo Satoru's Unlimited Void Domain Expansion cast and idle animation:
@@ -137,6 +138,9 @@ public class SatoruDomainExpansionController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (Application.isPlaying && _isPlaying)
+            MultiplayerCombatEvents.RaiseLocalDomainEnded();
+
         if (Application.isPlaying && _hasSavedOriginY && _xrOrigin != null)
         {
             Vector3 p = _xrOrigin.position;

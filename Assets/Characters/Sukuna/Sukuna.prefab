@@ -247,6 +247,7 @@ MonoBehaviour:
   leftFlickState: 0
   rightHandState: 0
   rightFlickState: 0
+  lockedSignHoldSeconds: 0.4
 --- !u!114 &3652580475832936351
 MonoBehaviour:
   m_ObjectHideFlags: 0

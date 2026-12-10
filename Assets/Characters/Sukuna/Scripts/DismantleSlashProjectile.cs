@@ -1,4 +1,5 @@
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Sukuna's single-slash Dismantle projectile.
@@ -25,6 +26,8 @@ public class DismantleSlashProjectile : MonoBehaviour
     private float _maxDistance;
     private float _distanceTraveled;
     private bool _initialized;
+    private bool _isRemoteReplica;
+    private bool _hitRemotePlayer;
 
     /// <summary>
     /// Configures and launches the slash projectile in world units (already scaled to scene scale).
@@ -38,8 +41,11 @@ public class DismantleSlashProjectile : MonoBehaviour
         float lengthGrowthPerSecond,
         float lineWidth,
         float maxDistance,
-        Material sharedSlashMaterial)
+        Material sharedSlashMaterial,
+        bool isRemoteReplica = false)
     {
+        _isRemoteReplica = isRemoteReplica;
+        _hitRemotePlayer = false;
         _slashId = _nextSlashId++;
         transform.position = startPosition;
         _travelDirection = travelDirection.normalized;
@@ -86,12 +92,44 @@ public class DismantleSlashProjectile : MonoBehaviour
         _distanceTraveled += step;
         _currentLength += _lengthGrowthPerSecond * dt;
 
-        CheckKoGuyHits(prevPos, step);
-        CheckBuildingHits(prevPos, step);
+        if (!_isRemoteReplica)
+        {
+            if (!MultiplayerCombatEvents.IsMultiplayerActive)
+                CheckKoGuyHits(prevPos, step);
+            else
+                CheckRemotePlayerHit(prevPos, step);
+
+            CheckBuildingHits(prevPos, step);
+        }
         UpdateLineEndpoints();
 
         if (_distanceTraveled >= _maxDistance)
             Destroy(gameObject);
+    }
+
+    private void CheckRemotePlayerHit(Vector3 prevPos, float step)
+    {
+        if (_hitRemotePlayer)
+            return;
+
+        RemotePlayerAvatarController remote = RemotePlayerAvatarController.ActiveRemote;
+        if (remote == null)
+            return;
+
+        float halfLen = _currentLength * 0.5f;
+        float hitR = remote.WorldHitRadius;
+        Vector3 toRemote = remote.WorldCenter - prevPos;
+
+        float alongTravel = Vector3.Dot(toRemote, _travelDirection);
+        if (alongTravel < -hitR || alongTravel > step + hitR)
+            return;
+        if (Mathf.Abs(Vector3.Dot(toRemote, _slashAxis)) > halfLen + hitR)
+            return;
+        if (Mathf.Abs(Vector3.Dot(toRemote, _cutNormal)) > hitR)
+            return;
+
+        _hitRemotePlayer = true;
+        MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(RemoteTechniqueKind.Dismantle);
     }
 
     private void CheckBuildingHits(Vector3 prevPos, float step)

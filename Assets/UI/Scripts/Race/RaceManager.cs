@@ -99,6 +99,9 @@ public class RaceManager : MonoBehaviour
 
     private void Start()
     {
+        if (JJK.Networking.MultiplayerModeState.IsNetplayLobbyOrMatch)
+            return;
+
         var origin = FindAnyObjectByType<XROrigin>();
         if (origin != null)
         {
@@ -191,7 +194,18 @@ public class RaceManager : MonoBehaviour
             yield return null;
 
         yield return new WaitForSecondsRealtime(doorDelaySeconds);
-        RaceExitDoor.Spawn(DoorCenter(), DoorFacing(), _worldScale);
+        RaceExitDoor door = RaceExitDoor.Spawn(DoorCenter(), DoorFacing(), _worldScale);
+        if (door != null)
+        {
+            door.interactable = true;
+            door.PlayerEntered -= HandleExitDoorEntered;
+            door.PlayerEntered += HandleExitDoorEntered;
+        }
+    }
+
+    private void HandleExitDoorEntered()
+    {
+        JJK.Networking.MultiplayerModeState.EnterNetplayLobbyAndReloadScene();
     }
 
     private Vector3 DoorCenter()

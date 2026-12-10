@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using JJK.Networking;
 
 /// <summary>
 /// Gojo Satoru's Cursed Technique Reversal: Red.
@@ -24,6 +25,8 @@ public class LimitlessRedProjectile : MonoBehaviour
     private float _maxDistance;
     private float _distanceTraveled;
     private bool _initialized;
+    private bool _isRemoteReplica;
+    private bool _hitRemotePlayer;
 
     private readonly HashSet<GameObject> _carvedMeshIds = new HashSet<GameObject>();
     private readonly RaycastHit[] _hitBuffer = new RaycastHit[32];
@@ -37,8 +40,11 @@ public class LimitlessRedProjectile : MonoBehaviour
         float repulsionRadius,
         float repulsionAcceleration,
         float maxDistance,
-        float startVisualRadius = -1f)
+        float startVisualRadius = -1f,
+        bool isRemoteReplica = false)
     {
+        _isRemoteReplica = isRemoteReplica;
+        _hitRemotePlayer = false;
         transform.position = startPosition;
         _orbRadius = orbRadius;
         _startVisualRadius = startVisualRadius > 0f ? Mathf.Min(startVisualRadius, orbRadius) : orbRadius * 0.16f;
@@ -79,17 +85,45 @@ public class LimitlessRedProjectile : MonoBehaviour
         transform.position = nextPos;
         _distanceTraveled += step;
 
-        // 1. Check direct Ko-Guy contact FIRST (so dead-on targets explode immediately)
-        CheckKoGuyDirectHits(prevPos, step);
+        // 1. Direct contact hits (Ko-Guys in single-player, or remote opponent in multiplayer — attacker-authoritative)
+        if (!_isRemoteReplica)
+        {
+            if (!MultiplayerCombatEvents.IsMultiplayerActive)
+                CheckKoGuyDirectHits(prevPos, step);
+            else
+                CheckRemotePlayerDirectHit(prevPos, step);
+        }
 
-        // 2. Apply repulsive blast to nearby alive Ko-Guys and building debris
+        // 2. Apply repulsive blast to nearby targets & building debris (remote replica pushes local opponent)
         ApplyRepulsion(dt);
 
-        // 3. Punch clean debris-free holes through any static objects/buildings in our path
-        CheckStaticObjectHoleCarving(prevPos, step);
+        // 3. Attacker punches clean debris-free holes and broadcasts them reliably to the opponent
+        if (!_isRemoteReplica)
+            CheckStaticObjectHoleCarving(prevPos, step);
 
         if (_distanceTraveled >= _maxDistance)
             Destroy(gameObject);
+    }
+
+    private void CheckRemotePlayerDirectHit(Vector3 prevPos, float step)
+    {
+        if (_hitRemotePlayer)
+            return;
+
+        RemotePlayerAvatarController remote = RemotePlayerAvatarController.ActiveRemote;
+        if (remote == null)
+            return;
+
+        float contactR = _orbRadius + remote.WorldHitRadius;
+        Vector3 toRemote = remote.WorldCenter - prevPos;
+        float proj = Mathf.Clamp(Vector3.Dot(toRemote, _travelDirection), 0f, step);
+        Vector3 closest = prevPos + _travelDirection * proj;
+
+        if ((remote.WorldCenter - closest).sqrMagnitude <= contactR * contactR)
+        {
+            _hitRemotePlayer = true;
+            MultiplayerCombatEvents.RaiseLocalAttackHitRemotePlayer(RemoteTechniqueKind.Red);
+        }
     }
 
     private void CheckKoGuyDirectHits(Vector3 prevPos, float step)
@@ -116,25 +150,41 @@ public class LimitlessRedProjectile : MonoBehaviour
         Vector3 center = transform.position;
         float rSq = _repulsionRadius * _repulsionRadius;
 
-        // 1. Push alive Ko-Guys away radially
-        var enemies = KoGuyController.ActiveEnemies;
-        for (int i = 0; i < enemies.Count; i++)
+        // 1. Push alive Ko-Guys in single-player, or push local player if this is an opponent's Red
+        if (!MultiplayerCombatEvents.IsMultiplayerActive)
         {
-            KoGuyController enemy = enemies[i];
-            if (enemy == null || !enemy.IsAlive)
-                continue;
+            var enemies = KoGuyController.ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                KoGuyController enemy = enemies[i];
+                if (enemy == null || !enemy.IsAlive)
+                    continue;
 
-            Vector3 delta = enemy.WorldCenter - center;
+                Vector3 delta = enemy.WorldCenter - center;
+                float distSq = delta.sqrMagnitude;
+                if (distSq > rSq || distSq < 1e-6f)
+                    continue;
+
+                float dist = Mathf.Sqrt(distSq);
+                float falloff = 1f - (dist / _repulsionRadius);
+                Vector3 dir = delta / dist;
+                Vector3 accel = (dir + Vector3.up * 0.25f).normalized * (_repulsionAcceleration * (0.35f + 0.65f * falloff));
+                enemy.ApplyExternalAcceleration(accel, dt);
+            }
+        }
+        else if (_isRemoteReplica && PlayerLocomotion.Active != null)
+        {
+            PlayerLocomotion localMove = PlayerLocomotion.Active;
+            Vector3 delta = localMove.WorldCenter - center;
             float distSq = delta.sqrMagnitude;
-            if (distSq > rSq || distSq < 1e-6f)
-                continue;
-
-            float dist = Mathf.Sqrt(distSq);
-            float falloff = 1f - (dist / _repulsionRadius);
-            Vector3 dir = delta / dist;
-            // Slight upward lift so pushed enemies get visibly blasted off the ground
-            Vector3 accel = (dir + Vector3.up * 0.25f).normalized * (_repulsionAcceleration * (0.35f + 0.65f * falloff));
-            enemy.ApplyExternalAcceleration(accel, dt);
+            if (distSq <= rSq && distSq >= 1e-6f)
+            {
+                float dist = Mathf.Sqrt(distSq);
+                float falloff = 1f - (dist / _repulsionRadius);
+                Vector3 dir = delta / dist;
+                Vector3 accel = dir * (_repulsionAcceleration * (0.35f + 0.65f * falloff));
+                localMove.ApplyExternalAcceleration(accel, dt);
+            }
         }
 
         // 2. Push building debris chunks away radially
@@ -227,6 +277,43 @@ public class LimitlessRedProjectile : MonoBehaviour
             _travelDirection,
             _holeRadius);
 
+        if (!carved.WasModified)
+            return;
+
+        string targetPath = ShibuyaSliceableBuilding.ComputeHierarchyPath(target.transform);
+        MultiplayerCombatEvents.RaiseLocalRedCarvedStaticObject(targetPath, rayOrigin, _travelDirection, _holeRadius);
+
+        if (carved.WasCompletelyVaporized)
+        {
+            Destroy(target);
+            return;
+        }
+
+        mf.sharedMesh = carved.CarvedMesh;
+    }
+
+    /// <summary>
+    /// Deterministically replays a remote opponent's Red hole carve on the matching static object.
+    /// </summary>
+    public static void ApplyRemoteHoleCarve(string targetHierarchyPath, Vector3 rayOrigin, Vector3 rayDir, float holeRadius)
+    {
+        if (string.IsNullOrEmpty(targetHierarchyPath))
+            return;
+
+        GameObject target = GameObject.Find(targetHierarchyPath);
+        if (target == null)
+        {
+            ShibuyaSliceableBuilding bldg = ShibuyaSliceableBuilding.FindByStableId(targetHierarchyPath);
+            if (bldg != null) target = bldg.gameObject;
+        }
+        if (target == null)
+            return;
+
+        MeshFilter mf = target.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable)
+            return;
+
+        MeshHoleCarver.CarveResult carved = MeshHoleCarver.CarveTunnel(mf.sharedMesh, target.transform, rayOrigin, rayDir, holeRadius);
         if (!carved.WasModified)
             return;
 

@@ -56,6 +56,9 @@ public class TutorialManager : MonoBehaviour
 
     private void Start()
     {
+        if (JJK.Networking.MultiplayerModeState.IsNetplayLobbyOrMatch)
+            return;
+
         Update();
 
         var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
