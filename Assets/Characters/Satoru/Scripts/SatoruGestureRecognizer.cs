@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Satoru Gojo-specific gesture recognizer extending PlayerGestureRecognizer:
+/// Gojo Satoru-specific gesture recognizer extending PlayerGestureRecognizer:
 ///  - Shares Fist detection, OpenXR input polling, and optional elbow HUD with all playable characters.
 ///  - Adds Limitless gestures: grip pressed with face buttons and thumbstick untouched + upward wrist flick:
 ///      * Right hand upward flick -> Cursed Technique Lapse: Blue

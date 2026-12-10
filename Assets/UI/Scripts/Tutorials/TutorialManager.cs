@@ -143,6 +143,7 @@ public class TutorialManager : MonoBehaviour
         yield return null;
         yield return WaitWhileSettingsOpen();
         yield return WaitRealtime(firstTutorialDelay);
+        yield return ShowTopic(TutorialTopic.Intro);
         yield return ShowTopic(TutorialTopic.Punch);
         StartCoroutine(ShowUnlockedTechniques());
 

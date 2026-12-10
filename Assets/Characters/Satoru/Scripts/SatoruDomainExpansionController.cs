@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Controls Satoru Gojo's Unlimited Void Domain Expansion cast and idle animation:
+/// Controls Gojo Satoru's Unlimited Void Domain Expansion cast and idle animation:
 ///  1. Cast Phase 1 (~1s): DomainBarrier starts fully transparent; a small white circular texture
 ///     expands outward from the center point behind CasterAnchor until it engulfs the entire sphere.
 ///  2. Cast Phase 2: DomainBarrier smoothly fades from white into the SpaceNebula.jpg texture while

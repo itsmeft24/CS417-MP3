@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Listens to GameSettings.Character and switches the active playable character between Sukuna and Satoru Gojo,
+/// Listens to GameSettings.Character and switches the active playable character between Sukuna and Gojo Satoru,
 /// both on scene startup and live whenever the player changes character in the Settings Menu.
 /// </summary>
 [DisallowMultipleComponent]

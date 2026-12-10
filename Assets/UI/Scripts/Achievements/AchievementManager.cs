@@ -101,7 +101,7 @@ public class AchievementManager : MonoBehaviour
 
     // ------------------------------------------------------------------ gameplay hooks
     // PlayerStats events are game-wide, so this works for whichever character is active
-    // (the character switcher can swap Ryomen Sukuna / Satoru Gojo mid-game).
+    // (the character switcher can swap Ryomen Sukuna / Gojo Satoru mid-game).
 
     private static bool IsPlayer(PlayerStats stats) => stats != null && (PlayerStats.Active == null || PlayerStats.Active == stats);
 

@@ -14,7 +14,7 @@ public enum TechniqueFailReason
 ///  - a technique cast without enough cursed energy,
 ///  - a Domain Expansion sign without a full Combo meter (or before the domain is unlocked).
 /// Shows a short HUD-style popup (red accent, top-center of view) with the vessel's mentor
-/// (Uraume for Ryomen Sukuna, Kusakabe for Satoru Gojo) saying which technique failed and why.
+/// (Uraume for Ryomen Sukuna, Kusakabe for Gojo Satoru) saying which technique failed and why.
 /// Identical warnings are rate-limited so holding a sign doesn't spam popups.
 /// </summary>
 public static class TechniqueWarnings
@@ -44,9 +44,11 @@ public static class TechniqueWarnings
     public static void ReportNotLearned(PlayerStats stats, string technique, int requiredExp)
     {
         int current = stats != null ? stats.Experience : 0;
-        Show(technique, TechniqueFailReason.NotLearned, IsGojo
-            ? $"Not yet, Gojo. {technique} unlocks at {requiredExp} EXP and you've only got {current}. Exorcise Ko-Guys and grab their green orbs."
-            : $"Lord Sukuna, {technique} is still sealed. It returns at {requiredExp} EXP, and you hold {current}. Exorcise the Ko-Guys and claim their orbs.");
+        Show(technique, TechniqueFailReason.NotLearned,
+            IsGojo
+                ? $"Not yet, Okkotsu-kun. {technique} unlocks at {requiredExp} EXP and you've only got {current}. Exorcise Ko-Guys and grab their green orbs."
+                : $"Kenjaku-dono, {technique} is still sealed within the vessel. It unlocks at {requiredExp} EXP, and you hold {current}. Exorcise the Ko-Guys and claim their orbs.",
+            IsGojo ? MentorExpression.Concerned : MentorExpression.Irritated);
     }
 
     /// <summary>The player cast a technique costing <paramref name="cost"/> cursed energy without enough of it.</summary>
@@ -54,9 +56,11 @@ public static class TechniqueWarnings
     {
         int current = stats != null ? Mathf.FloorToInt(stats.cursedEnergy) : 0;
         int need = Mathf.CeilToInt(cost);
-        Show(technique, TechniqueFailReason.NotEnoughCursedEnergy, IsGojo
-            ? $"You're running on empty, Gojo. {technique} costs {need} cursed energy and you've got {current}. Give it a second to refill."
-            : $"Lord Sukuna, {technique} needs {need} cursed energy and you have only {current}. Let it refill for a moment.");
+        Show(technique, TechniqueFailReason.NotEnoughCursedEnergy,
+            IsGojo
+                ? $"You're running on empty, Okkotsu-kun. {technique} costs {need} cursed energy and you've got {current}. Give it a second to refill."
+                : $"Kenjaku-dono, {technique} needs {need} cursed energy and you have only {current}. Let it refill for a moment.",
+            MentorExpression.Concerned);
     }
 
     /// <summary>
@@ -77,9 +81,11 @@ public static class TechniqueWarnings
         if (!stats.IsComboFull)
         {
             int pct = Mathf.FloorToInt(stats.ComboNormalized * 100f);
-            Show(domainName, TechniqueFailReason.ComboNotFull, IsGojo
-                ? $"{domainName} needs a full Combo meter, Gojo. You're at {pct}%. Keep landing hits, and don't get tagged or it resets."
-                : $"Lord Sukuna, {domainName} demands a full Combo meter. Yours stands at {pct}%. Strike without being struck.");
+            Show(domainName, TechniqueFailReason.ComboNotFull,
+                IsGojo
+                    ? $"{domainName} needs a full Combo meter, Okkotsu-kun. You're at {pct}%. Keep landing hits, and don't get tagged or it resets."
+                    : $"Kenjaku-dono, {domainName} demands a full Combo meter. Yours stands at {pct}%. Strike without being struck.",
+                IsGojo ? MentorExpression.Concerned : MentorExpression.Irritated);
         }
     }
 
@@ -98,7 +104,7 @@ public static class TechniqueWarnings
         }
     }
 
-    private static void Show(string technique, TechniqueFailReason reason, string message)
+    private static void Show(string technique, TechniqueFailReason reason, string message, MentorExpression expression)
     {
         string key = technique + "|" + reason;
         float now = Time.unscaledTime;
@@ -114,7 +120,7 @@ public static class TechniqueWarnings
             return;
 
         string title = $"Can't use {technique}: {ReasonTitle(reason)}";
-        popup.Show(title, TutorialContent.MentorFor(GameSettings.Character), new[] { new TutorialPage(message) });
+        popup.Show(title, TutorialContent.MentorFor(GameSettings.Character), new[] { new TutorialPage(message, expression) });
     }
 
     private static TutorialPopup EnsurePopup()

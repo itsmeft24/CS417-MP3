@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Carves a clean cylindrical hole straight through any readable mesh along a world-space ray
-/// (used by Satoru Gojo's Limitless Red to blow holes straight through buildings and static objects
+/// (used by Gojo Satoru's Limitless Red to blow holes straight through buildings and static objects
 /// without creating debris). Preserves all original submeshes, normals, and UVs.
 /// </summary>
 public static class MeshHoleCarver

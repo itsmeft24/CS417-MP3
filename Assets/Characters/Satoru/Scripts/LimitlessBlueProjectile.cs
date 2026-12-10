@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Satoru Gojo's Cursed Technique Lapse: Blue.
+/// Gojo Satoru's Cursed Technique Lapse: Blue.
 /// Fires forward at high speed, decelerates smoothly to zero and settles, then generates an
 /// attractive singularity force for 5 seconds that pulls in building debris and alive Ko-Guys
 /// (explicitly ignoring dead Ko-Guy debris pieces) so they cluster around the outside of the orb

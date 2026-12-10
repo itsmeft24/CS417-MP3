@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Opening settings page (also reopened with the left controller's Menu button, or Esc in the editor).
-///  - Vessel select: Ryomen Sukuna / Satoru Gojo (Gojo has no gameplay yet; the choice is saved and recolors the UI).
+///  - Vessel select: Ryomen Sukuna / Gojo Satoru (Gojo has no gameplay yet; the choice is saved and recolors the UI).
 ///  - Accessibility: High Contrast, Simplified Text, Legible Text.
 ///  - Character Height slider (eye-level offset) with +/- steps and "match character eye level".
 /// The game is paused (Time.timeScale = 0) while the page is open. The panel floats in front of the player,
@@ -496,15 +496,15 @@ public class SettingsMenu : MonoBehaviour
     {
         const float gap = 16f;
         float cardW = (w - gap) * 0.5f;
-        float h0 = BuildCharacterCard(parent, PlayableCharacter.Sukuna, "Ryomen Sukuna", "The King of Curses", x, y, cardW, p, out RectTransform a);
-        float h1 = BuildCharacterCard(parent, PlayableCharacter.Gojo, "Satoru Gojo", "The Strongest", x + cardW + gap, y, cardW, p, out RectTransform b);
+        float h0 = BuildCharacterCard(parent, PlayableCharacter.Sukuna, "Ryomen Sukuna", "User: Kenjaku", "The Slain Calamity", x, y, cardW, p, out RectTransform a);
+        float h1 = BuildCharacterCard(parent, PlayableCharacter.Gojo, "Gojo Satoru", "User: Okkotsu Yuta", "The Fallen Sensei", x + cardW + gap, y, cardW, p, out RectTransform b);
         float h = Mathf.Max(h0, h1);
         a.sizeDelta = new Vector2(cardW, h);
         b.sizeDelta = new Vector2(cardW, h);
         return h;
     }
 
-    private float BuildCharacterCard(Transform parent, PlayableCharacter character, string title, string caption,
+    private float BuildCharacterCard(Transform parent, PlayableCharacter character, string title, string userLabel, string caption,
         float x, float y, float w, UiPalette p, out RectTransform rt)
     {
         bool selected = GameSettings.Character == character;
@@ -522,13 +522,14 @@ public class SettingsMenu : MonoBehaviour
         float innerW = w - 2f * inPad;
         float cy = 16f;
         cy += UiTheme.CreateFittedText(rt, "Name", UiTheme.Caps(title), 30, true, p.Text, inPad + 18f, cy, innerW - 18f, out Text nameText) + 2f;
-        cy += UiTheme.CreateFittedText(rt, "Caption", caption, 18, false, p.Text, inPad, cy, innerW, out Text capText) + 6f;
+        cy += UiTheme.CreateFittedText(rt, "User", userLabel, 19, true, p.Text, inPad, cy, innerW, out Text userText) + 2f;
+        cy += UiTheme.CreateFittedText(rt, "Caption", caption, 17, false, p.Text, inPad, cy, innerW, out Text capText) + 6f;
         cy += UiTheme.CreateFittedText(rt, "Status", selected ? UiTheme.Caps("Selected") : "Select", 16, true, p.Text,
             inPad, cy, innerW, out Text statusText) + 16f;
 
         VrButton b = rt.gameObject.AddComponent<VrButton>();
         b.background = bg;
-        b.labels = new[] { nameText, capText, statusText };
+        b.labels = new[] { nameText, userText, capText, statusText };
         b.onClick = () => GameSettings.Character = character;
         b.ApplyPalette(p);
         b.SetSelected(selected);

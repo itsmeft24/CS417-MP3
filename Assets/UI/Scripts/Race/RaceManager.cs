@@ -362,28 +362,49 @@ public static class RaceResultsContent
         bool gojo = vessel == PlayableCharacter.Gojo;
 
         string intro = gojo
-            ? $"Time's up, Gojo. The crossing's clear. You finished with {experience} EXP."
-            : $"Time is up, Lord Sukuna. The crossing has been purged of those insects. You finished with {experience} EXP.";
+            ? $"Time's up, Okkotsu-kun. The crossing's clear. You finished with {experience} EXP."
+            : $"Time is up, Kenjaku-dono. The crossing has been purged of those insects. You finished with {experience} EXP.";
 
         string verdict = $"Your rank: {rankName}. " + (gojo ? KusakabeComment(rank) : UraumeComment(rank));
+        MentorExpression verdictExpression = ExpressionForRank(rank);
 
         string door = gojo
             ? "Something just opened up in the middle of the crossing. Go take a look."
             : "A door has opened at the heart of the crossing. Go and see what lies beyond it.";
 
-        return new[] { new TutorialPage(intro), new TutorialPage(verdict), new TutorialPage(door) };
+        return new[]
+        {
+            new TutorialPage(intro, MentorExpression.Neutral),
+            new TutorialPage(verdict, verdictExpression),
+            new TutorialPage(door, gojo ? MentorExpression.Concerned : MentorExpression.Neutral)
+        };
+    }
+
+    private static MentorExpression ExpressionForRank(SorcererRank rank)
+    {
+        switch (rank)
+        {
+            case SorcererRank.SpecialGrade:
+            case SorcererRank.Grade1:
+            case SorcererRank.SemiGrade1:
+                return MentorExpression.Neutral;
+            case SorcererRank.Grade2:
+                return MentorExpression.Concerned;
+            default:
+                return MentorExpression.Irritated;
+        }
     }
 
     private static string UraumeComment(SorcererRank rank)
     {
         switch (rank)
         {
-            case SorcererRank.SpecialGrade: return "As it should be. The King of Curses has returned.";
+            case SorcererRank.SpecialGrade: return "Impressive. You've managed to match Sukuna-sama's output.";
             case SorcererRank.Grade1: return "Few in Shibuya could stand before you.";
             case SorcererRank.SemiGrade1: return "The sorcerers would begin to fear you.";
-            case SorcererRank.Grade2: return "Respectable, for a vessel still stretching.";
-            case SorcererRank.Grade3: return "Your power is only beginning to wake.";
-            default: return "A mere warm-up for one such as you.";
+            case SorcererRank.Grade2: return "I suppose any sorcerer would need time to adjust to such a divine vessel.";
+            case SorcererRank.Grade3: return "Are you even trying, Kenjaku-dono?";
+            default: return "A disgrace to the original user of this vessel.";
         }
     }
 
@@ -391,12 +412,12 @@ public static class RaceResultsContent
     {
         switch (rank)
         {
-            case SorcererRank.SpecialGrade: return "Of course. You really are the strongest.";
+            case SorcererRank.SpecialGrade: return "Of course. You really are a prodigy.";
             case SorcererRank.Grade1: return "Yeah, you're the real deal.";
             case SorcererRank.SemiGrade1: return "Now we're talking.";
-            case SorcererRank.Grade2: return "Solid work. Keep it up.";
-            case SorcererRank.Grade3: return "Not bad, but I know you can do better.";
-            default: return "Even the strongest has off days, I guess.";
+            case SorcererRank.Grade2: return "Still unrefined, but you're doing better. Keep it up.";
+            case SorcererRank.Grade3: return "I've seen you perform better in your own body, Okkotsu-kun.";
+            default: return "I suppose you're still a student, after all...";
         }
     }
 }

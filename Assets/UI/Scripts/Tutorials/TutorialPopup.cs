@@ -370,11 +370,20 @@ public class TutorialPopup : MonoBehaviour
 
     private void BuildPortrait(RectTransform portrait, Color mentorColor, bool hc)
     {
-        // Real portrait if one exists at Resources/Mentors/<Name>, otherwise a placeholder face card.
-        Sprite sprite = string.IsNullOrEmpty(_mentor.PortraitResource) ? null : Resources.Load<Sprite>(_mentor.PortraitResource);
+        MentorExpression expression = (_pages != null && _pageIndex >= 0 && _pageIndex < _pages.Length)
+            ? _pages[_pageIndex].Expression
+            : MentorExpression.Neutral;
+
+        MentorPortraitSet portraitSet = MentorPortraitSet.Load();
+        Sprite sprite = portraitSet != null ? portraitSet.GetSprite(_mentor.Name, expression) : null;
+        if (sprite == null && !string.IsNullOrEmpty(_mentor.PortraitResource))
+            sprite = Resources.Load<Sprite>(_mentor.PortraitResource);
 
         SlantedBarGraphic frame = UiTheme.CreateSlanted(portrait, "Frame", mentorColor, -10f);
         UiTheme.Stretch(frame.rectTransform);
+
+        SlantedBarGraphic inner = UiTheme.CreateSlanted(portrait, "PortraitBacking", hc ? Color.black : new Color(0.12f, 0.12f, 0.13f, 1f), -9f);
+        UiTheme.Stretch(inner.rectTransform, 5f);
 
         if (sprite != null)
         {
@@ -384,9 +393,6 @@ public class TutorialPopup : MonoBehaviour
             UiTheme.Stretch(img.rectTransform, 5f);
             return;
         }
-
-        SlantedBarGraphic inner = UiTheme.CreateSlanted(portrait, "PlaceholderFace", hc ? Color.black : new Color(0.12f, 0.12f, 0.13f, 1f), -9f);
-        UiTheme.Stretch(inner.rectTransform, 5f);
 
         Text initials = UiTheme.CreateText(portrait, "Initials", _mentor.Initials, 54, true, mentorColor, TextAnchor.MiddleCenter);
         initials.fontSize = 54; // portrait text stays fixed so it fits the frame

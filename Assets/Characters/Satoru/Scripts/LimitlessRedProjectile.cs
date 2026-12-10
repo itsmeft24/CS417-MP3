@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Satoru Gojo's Cursed Technique Reversal: Red.
+/// Gojo Satoru's Cursed Technique Reversal: Red.
 /// Travels forward at constant high speed until far away from the player:
 ///  - Continuously pushes nearby alive Ko-Guys and building debris radially away, while moving fast
 ///    enough that a dead-on shot cannot be outpaced by repulsion.

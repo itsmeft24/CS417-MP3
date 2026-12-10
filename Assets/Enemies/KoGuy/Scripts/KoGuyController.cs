@@ -215,7 +215,7 @@ public class KoGuyController : MonoBehaviour
     }
 
     /// <summary>
-    /// Instantly freezes this Ko-Guy in place when caught inside Satoru Gojo's Unlimited Void barrier.
+    /// Instantly freezes this Ko-Guy in place when caught inside Gojo Satoru's Unlimited Void barrier.
     /// </summary>
     public void FreezeInUnlimitedVoid()
     {
