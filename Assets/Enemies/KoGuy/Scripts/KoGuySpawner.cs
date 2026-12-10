@@ -59,8 +59,24 @@ public class KoGuySpawner : MonoBehaviour
         Destroy(target.gameObject);
     }
 
+    private void Awake()
+    {
+        if (SpawningHalted || JJK.Networking.MultiplayerModeState.IsNetplayLobbyOrMatch)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+    }
+
     private void Start()
     {
+        if (SpawningHalted || JJK.Networking.MultiplayerModeState.IsNetplayLobbyOrMatch)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+            return;
+        }
+
         if (PlayerStats.Active != null)
             _sukunaTransform = PlayerStats.Active.transform;
         else

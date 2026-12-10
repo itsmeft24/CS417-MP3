@@ -93,7 +93,6 @@ public class PlayerCharacterSwitcher : MonoBehaviour
             var gojoDriver = gojoCharacter.GetComponent<PlayerBodyTrackingDriver>();
             if (sukDriver != null && gojoDriver != null)
             {
-                if (gojoDriver.ovrBody == null) gojoDriver.ovrBody = sukDriver.ovrBody;
                 if (gojoDriver.trackingSpace == null) gojoDriver.trackingSpace = sukDriver.trackingSpace;
                 if (gojoDriver.xrCamera == null) gojoDriver.xrCamera = sukDriver.xrCamera;
             }

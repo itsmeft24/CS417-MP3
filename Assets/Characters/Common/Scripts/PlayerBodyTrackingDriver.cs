@@ -1,25 +1,22 @@
 using System;
 using UnityEngine;
-using UnityEngine.Android;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Shared Quest 3 Inside-Out Body Tracking (OVRBody) + OpenXR Controller 2-Bone Arm IK fallback,
-/// controller-driven finger curling (Trigger / Grip / Thumb), and first-person arm/hand mesh isolation
-/// for any playable character using the JJK Byking skeleton (Sukuna, Satoru, etc.).
+/// Shared OpenXR Controller 2-Bone Arm IK driver, controller-driven finger curling
+/// (Trigger / Grip / Thumb), and first-person arm/hand mesh isolation for any playable
+/// character using the JJK Byking skeleton (Sukuna, Satoru, etc.).
+/// Works identically on standalone headset hardware and in the Unity Editor.
 /// </summary>
 [DisallowMultipleComponent]
 public class PlayerBodyTrackingDriver : MonoBehaviour
 {
-    private const string BodyTrackingPermission = "com.oculus.permission.BODY_TRACKING";
-
-    [Header("XR & Body Tracking References")]
-    public OVRBody ovrBody;
+    [Header("XR Tracking References")]
     public Transform trackingSpace;
     public Transform xrCamera;
     public SukunaRigController rigController;
 
-    [Header("Tracking Mode & Controller Fallback")]
+    [Header("Tracking Mode")]
     public bool enableControllerIkFallback = true;
     public string activeTrackingSource = "Initializing";
 
@@ -83,8 +80,8 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
     private InputAction _lTriggerAction, _lTriggerTouchAction, _lGripAction, _lGripPressAction, _lThumbTouchAction, _lThumbPressAction;
     private InputAction _rTriggerAction, _rTriggerTouchAction, _rGripAction, _rGripPressAction, _rThumbTouchAction, _rThumbPressAction;
 
-    private Vector3 _dbgLShoulder, _dbgLUpper, _dbgLElbow, _dbgLWrist;
-    private Vector3 _dbgRShoulder, _dbgRUpper, _dbgRElbow, _dbgRWrist;
+    private Vector3 _dbgLUpper, _dbgLElbow, _dbgLWrist;
+    private Vector3 _dbgRUpper, _dbgRElbow, _dbgRWrist;
     private bool _hasValidFrame;
 
     protected virtual void Awake()
@@ -92,24 +89,11 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
         if (rigController == null)
             rigController = GetComponent<SukunaRigController>();
 
-        if (ovrBody == null)
-            ovrBody = FindAnyObjectByType<OVRBody>();
-
         if (xrCamera == null && Camera.main != null)
             xrCamera = Camera.main.transform;
 
         if (trackingSpace == null && xrCamera != null)
             trackingSpace = xrCamera.parent != null ? xrCamera.parent : xrCamera;
-
-        try
-        {
-            OVRBody.SetRequestedJointSet(OVRPlugin.BodyJointSet.UpperBody);
-            OVRBody.Fidelity = OVRPlugin.BodyTrackingFidelity2.High;
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[{GetType().Name}] Could not configure OVRBody joint set/fidelity: {ex.Message}");
-        }
 
         SetupControllerInputActions();
         ResolveBonesAndCaptureBindPose();
@@ -143,10 +127,6 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
 
     protected virtual void Start()
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
-        if (!Permission.HasUserAuthorizedPermission(BodyTrackingPermission))
-            Permission.RequestUserPermission(BodyTrackingPermission);
-#endif
     }
 
     protected virtual void OnValidate()
@@ -391,14 +371,9 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
             }
         }
 
-        if (TryApplyOvrBodyTracking())
+        if (enableControllerIkFallback && TryApplyControllerIkFallback())
         {
-            SetActiveSource("Quest 3 OVRBody (IOBT)");
-            _hasValidFrame = true;
-        }
-        else if (enableControllerIkFallback && TryApplyControllerIkFallback())
-        {
-            SetActiveSource("OpenXR Controllers (2-Bone IK Fallback)");
+            SetActiveSource("OpenXR Controllers (2-Bone IK)");
             _hasValidFrame = true;
         }
         else
@@ -493,64 +468,6 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
             chain.B.localRotation = chain.BindB * Quaternion.AngleAxis(maxAnglesDeg.y * curl01, axis);
         if (chain.C != null)
             chain.C.localRotation = chain.BindC * Quaternion.AngleAxis(maxAnglesDeg.z * curl01, axis);
-    }
-
-    private bool TryApplyOvrBodyTracking()
-    {
-        if (ovrBody == null || !ovrBody.BodyState.HasValue)
-            return false;
-
-        OVRPlugin.BodyState state = ovrBody.BodyState.Value;
-        if (state.JointLocations == null || state.JointLocations.Length == 0)
-            return false;
-
-        bool isFullBody = ovrBody.ProvidedSkeletonType == OVRPlugin.BodyJointSet.FullBody;
-
-        OVRPlugin.BoneId idLShoulder = isFullBody ? OVRPlugin.BoneId.FullBody_LeftShoulder : OVRPlugin.BoneId.Body_LeftShoulder;
-        OVRPlugin.BoneId idLUpper    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftArmUpper : OVRPlugin.BoneId.Body_LeftArmUpper;
-        OVRPlugin.BoneId idLLower    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftArmLower : OVRPlugin.BoneId.Body_LeftArmLower;
-        OVRPlugin.BoneId idLWrist    = isFullBody ? OVRPlugin.BoneId.FullBody_LeftHandWrist : OVRPlugin.BoneId.Body_LeftHandWrist;
-
-        OVRPlugin.BoneId idRShoulder = isFullBody ? OVRPlugin.BoneId.FullBody_RightShoulder : OVRPlugin.BoneId.Body_RightShoulder;
-        OVRPlugin.BoneId idRUpper    = isFullBody ? OVRPlugin.BoneId.FullBody_RightArmUpper : OVRPlugin.BoneId.Body_RightArmUpper;
-        OVRPlugin.BoneId idRLower    = isFullBody ? OVRPlugin.BoneId.FullBody_RightArmLower : OVRPlugin.BoneId.Body_RightArmLower;
-        OVRPlugin.BoneId idRWrist    = isFullBody ? OVRPlugin.BoneId.FullBody_RightHandWrist : OVRPlugin.BoneId.Body_RightHandWrist;
-
-        Quaternion lWristRot = Quaternion.identity;
-        bool hasL = TryGetJointWorld(state, idLUpper, out _dbgLUpper, out _)
-                 && TryGetJointWorld(state, idLLower, out _dbgLElbow, out _)
-                 && TryGetJointWorld(state, idLWrist, out _dbgLWrist, out lWristRot);
-
-        if (hasL)
-        {
-            bool hasLCollar = TryGetJointWorld(state, idLShoulder, out _dbgLShoulder, out _);
-            MapArmChain(
-                _lCollar, _lArm, _lElbow, _lHand,
-                _lCollarBindLocal, _lArmBindLocal, _lElbowBindLocal,
-                _lUpperBindDirLocal, _lLowerBindDirLocal,
-                hasLCollar, _dbgLShoulder, _dbgLUpper, _dbgLElbow, _dbgLWrist,
-                lWristRot, _lHandFromControllerRot, leftWristEulerOffset
-            );
-        }
-
-        Quaternion rWristRot = Quaternion.identity;
-        bool hasR = TryGetJointWorld(state, idRUpper, out _dbgRUpper, out _)
-                 && TryGetJointWorld(state, idRLower, out _dbgRElbow, out _)
-                 && TryGetJointWorld(state, idRWrist, out _dbgRWrist, out rWristRot);
-
-        if (hasR)
-        {
-            bool hasRCollar = TryGetJointWorld(state, idRShoulder, out _dbgRShoulder, out _);
-            MapArmChain(
-                _rCollar, _rArm, _rElbow, _rHand,
-                _rCollarBindLocal, _rArmBindLocal, _rElbowBindLocal,
-                _rUpperBindDirLocal, _rLowerBindDirLocal,
-                hasRCollar, _dbgRShoulder, _dbgRUpper, _dbgRElbow, _dbgRWrist,
-                rWristRot, _rHandFromControllerRot, rightWristEulerOffset
-            );
-        }
-
-        return hasL || hasR;
     }
 
     private bool TryApplyControllerIkFallback()
@@ -679,48 +596,6 @@ public class PlayerBodyTrackingDriver : MonoBehaviour
             Quaternion targetHandWorld = trackedWristWorldRot * pitchCorrection * handAlignmentOffset * Quaternion.Euler(wristEulerOffset);
             hand.rotation = Quaternion.Slerp(hand.rotation, targetHandWorld, blend);
         }
-    }
-
-    private bool TryGetJointWorld(
-        OVRPlugin.BodyState state,
-        OVRPlugin.BoneId jointId,
-        out Vector3 worldPos,
-        out Quaternion worldRot)
-    {
-        int idx = (int)jointId;
-        if (idx < 0 || idx >= state.JointLocations.Length)
-        {
-            worldPos = Vector3.zero;
-            worldRot = Quaternion.identity;
-            return false;
-        }
-
-        OVRPlugin.BodyJointLocation loc = state.JointLocations[idx];
-        bool posValid = (loc.LocationFlags & OVRPlugin.SpaceLocationFlags.PositionValid) != 0;
-        bool oriValid = (loc.LocationFlags & OVRPlugin.SpaceLocationFlags.OrientationValid) != 0;
-        if (!posValid)
-        {
-            worldPos = Vector3.zero;
-            worldRot = Quaternion.identity;
-            return false;
-        }
-
-        OVRPlugin.Vector3f p = loc.Pose.Position;
-        OVRPlugin.Quatf q = loc.Pose.Orientation;
-        Vector3 localPos = new Vector3(p.x, p.y, -p.z);
-        Quaternion localRot = oriValid ? new Quaternion(-q.x, -q.y, q.z, q.w) : Quaternion.identity;
-
-        if (trackingSpace != null)
-        {
-            worldPos = trackingSpace.TransformPoint(localPos);
-            worldRot = trackingSpace.rotation * localRot;
-        }
-        else
-        {
-            worldPos = localPos;
-            worldRot = localRot;
-        }
-        return true;
     }
 
     private void OnDrawGizmosSelected()

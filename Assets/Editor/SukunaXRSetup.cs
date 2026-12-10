@@ -73,8 +73,6 @@ public static class SukunaXRSetup
         OVRManager ovrManager = xrOriginGo.AddComponent<OVRManager>();
         ovrManager.trackingOriginType = OVRManager.TrackingOrigin.FloorLevel;
 
-        OVRBody ovrBody = xrOriginGo.AddComponent<OVRBody>();
-
         // Camera Offset
         GameObject camOffsetGo = new GameObject("Camera Offset");
         camOffsetGo.transform.SetParent(xrOriginGo.transform, false);
@@ -106,8 +104,7 @@ public static class SukunaXRSetup
 
         xrOrigin.Camera = cam;
 
-        // 5. Wire XR Origin & OVRBody into SukunaBodyTrackingDriver
-        driver.ovrBody = ovrBody;
+        // 5. Wire XR Origin into SukunaBodyTrackingDriver (Controller 2-Bone IK)
         driver.trackingSpace = camOffsetGo.transform;
         driver.xrCamera = camGo.transform;
         driver.rigController = sceneSukuna.GetComponent<SukunaRigController>();

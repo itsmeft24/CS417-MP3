@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace JJK.Networking
 {
@@ -43,8 +44,29 @@ namespace JJK.Networking
         private long _bestRttTicks = long.MaxValue;
         private long _estimatedClockOffsetTicks; // hostUtc ≈ localUtc + _estimatedClockOffsetTicks
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void BootstrapAfterSceneLoad()
+        private static bool _sceneHookRegistered;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSceneHook()
+        {
+            if (_sceneHookRegistered)
+            {
+                SceneManager.sceneLoaded -= HandleSceneLoaded;
+                _sceneHookRegistered = false;
+            }
+            Instance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterSceneHook()
+        {
+            if (_sceneHookRegistered)
+                return;
+            _sceneHookRegistered = true;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
+
+        private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (!MultiplayerModeState.PendingLobbyReload)
                 return;
@@ -57,7 +79,10 @@ namespace JJK.Networking
             foreach (KoGuySpawner spawner in FindObjectsByType<KoGuySpawner>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (spawner != null)
+                {
+                    spawner.gameObject.SetActive(false);
                     Destroy(spawner.gameObject);
+                }
             }
 
             if (Instance != null)
